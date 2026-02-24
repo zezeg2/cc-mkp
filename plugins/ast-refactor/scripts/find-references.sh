@@ -52,11 +52,12 @@ detect_language() {
     *.py)         echo "python" ;;
     *.java)       echo "java" ;;
     *.kt|*.kts)       echo "kotlin" ;;
+    *.dart)                 echo "dart" ;;
     *)            echo "" ;;
   esac
 }
 
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 CANDIDATES=$(eval rg -l --fixed-strings '"$SYMBOL"' '"$SEARCH_PATH"' \
   $(printf -- "--glob '*.%s' " "${EXTENSIONS[@]}") 2>/dev/null || true)

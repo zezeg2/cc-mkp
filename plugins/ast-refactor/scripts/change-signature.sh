@@ -32,7 +32,7 @@ REMOVE_PARAMS=()
 RENAME_PARAMS=()
 REORDER_PARAMS=""
 
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 # ---------------------------------------------------------------------------
 # Usage

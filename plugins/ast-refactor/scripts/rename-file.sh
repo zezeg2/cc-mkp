@@ -81,7 +81,7 @@ new_rel="${NEW_FILE#./}"
 old_rel_no_ext="${old_rel%.*}"
 new_rel_no_ext="${new_rel%.*}"
 
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 UPDATED_REFS=()
 TOTAL_REFS=0
 

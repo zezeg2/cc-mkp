@@ -88,7 +88,7 @@ fi
 # ---------------------------------------------------------------------------
 # Supported extensions and rg glob builder
 # ---------------------------------------------------------------------------
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 build_rg_globs() {
   local args=()

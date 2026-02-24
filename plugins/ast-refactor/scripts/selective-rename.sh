@@ -102,7 +102,7 @@ line_in_list() {
 }
 
 # --- Find all references ---
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 CANDIDATES=$(eval rg -l --fixed-strings '"$SYMBOL"' '"$SEARCH_PATH"' \
   $(printf -- "--glob '*.%s' " "${EXTENSIONS[@]}") 2>/dev/null || true)

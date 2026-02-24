@@ -8,7 +8,7 @@ SHARED_PLUGIN_DIR="$(dirname "$SHARED_SCRIPT_DIR")"
 SHARED_QUERIES_DIR="$SHARED_PLUGIN_DIR/queries"
 
 # Supported extensions
-REFACTOR_EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+REFACTOR_EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 # Map file extension to language
 detect_language() {
@@ -19,6 +19,7 @@ detect_language() {
     *.py)                   echo "python" ;;
     *.java)                 echo "java" ;;
     *.kt|*.kts)             echo "kotlin" ;;
+    *.dart)                 echo "dart" ;;
     *)                      echo "" ;;
   esac
 }
@@ -177,6 +178,21 @@ classify_symbol() {
       if echo "$line_content" | grep -qE '^\s*(override\s+)?(suspend\s+)?(fun)\s'; then
         echo "function"
       elif echo "$line_content" | grep -qE '^\s*(open\s+|data\s+|sealed\s+|abstract\s+|inner\s+)*(class|interface|object)\s'; then
+        echo "class"
+      else
+        echo "variable"
+      fi
+      ;;
+    dart)
+      if echo "$line_content" | grep -qE '^\s*(static\s+)?(Future|Stream|void|int|double|String|bool|dynamic|[A-Z]\w*)\s+\w+\s*\('; then
+        echo "function"
+      elif echo "$line_content" | grep -qE '^\s*(abstract\s+)?class\s'; then
+        echo "class"
+      elif echo "$line_content" | grep -qE '^\s*enum\s'; then
+        echo "class"
+      elif echo "$line_content" | grep -qE '^\s*mixin\s'; then
+        echo "class"
+      elif echo "$line_content" | grep -qE '^\s*extension\s'; then
         echo "class"
       else
         echo "variable"

@@ -67,7 +67,7 @@ esac
 # ---------------------------------------------------------------------------
 # Supported extensions
 # ---------------------------------------------------------------------------
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 # ---------------------------------------------------------------------------
 # Human-readable language label from extension
@@ -80,6 +80,7 @@ lang_label() {
     *.py)                    echo "Python" ;;
     *.java)                  echo "Java" ;;
     *.kt|*.kts)              echo "Kotlin" ;;
+    *.dart)                  echo "Dart" ;;
     *)                       echo "Other" ;;
   esac
 }

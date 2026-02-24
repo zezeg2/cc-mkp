@@ -57,6 +57,7 @@ detect_language() {
     *.py)                    echo "python" ;;
     *.java)                  echo "java" ;;
     *.kt|*.kts)       echo "kotlin" ;;
+    *.dart)                 echo "dart" ;;
     *)                       echo "" ;;
   esac
 }
@@ -80,7 +81,7 @@ symbol_type_from_capture() {
   esac
 }
 
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 # Build the glob arguments for rg
 build_rg_globs() {

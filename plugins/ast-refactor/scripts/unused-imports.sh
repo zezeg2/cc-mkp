@@ -56,11 +56,12 @@ detect_language() {
     *.py)  echo "python" ;;
     *.java) echo "java" ;;
     *.kt|*.kts)       echo "kotlin" ;;
+    *.dart)                 echo "dart" ;;
     *) echo "" ;;
   esac
 }
 
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 # Build the list of source files to examine
 glob_args=()

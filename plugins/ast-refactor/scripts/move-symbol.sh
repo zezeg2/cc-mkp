@@ -532,7 +532,7 @@ build_import() {
 # ---------------------------------------------------------------------------
 # Step 9: Find files that import the symbol from the source file
 # ---------------------------------------------------------------------------
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 UPDATED_FILES=()
 
 from_basename=$(basename "$FROM_FILE")

@@ -24,3 +24,4 @@ bash ~/.claude/plugins/local/ast-refactor/scripts/add-language.sh \
 
 After adding, edit `queries/<lang>/symbols.scm` to define AST patterns.
 Use `tree-sitter parse <sample-file>` to discover node types.
+| dart | `*.dart` | `queries/dart/symbols.scm` | template |

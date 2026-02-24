@@ -51,7 +51,7 @@ if [[ "$FORMAT" != "text" && "$FORMAT" != "json" ]]; then
   exit 1
 fi
 
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 # JS/TS extensions to try when resolving imports
 JS_EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs")

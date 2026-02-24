@@ -85,7 +85,7 @@ fi
 # ---------------------------------------------------------------------------
 # Supported extensions
 # ---------------------------------------------------------------------------
-EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts")
+EXTENSIONS=("ts" "tsx" "js" "jsx" "mjs" "cjs" "py" "java" "kt" "kts" "dart")
 
 is_supported_ext() {
   local file="$1"
