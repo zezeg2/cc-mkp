@@ -1,0 +1,5 @@
+{
+  "name": "team-orchestrator",
+  "description": "Q&A-driven agent team composition and collaboration orchestrator using Claude Code Teams",
+  "version": "0.1.0"
+}
