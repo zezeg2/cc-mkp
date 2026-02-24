@@ -1,5 +1,10 @@
 {
   "name": "team-orchestrator",
-  "description": "Q&A-driven agent team composition and collaboration orchestrator using Claude Code Teams",
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "description": "Q&A-driven agent team composition and collaboration orchestrator using Claude Code Teams with automatic skill equipping",
+  "author": {
+    "name": "jaybee-sths",
+    "url": "https://github.com/jaybee-sths"
+  },
+  "keywords": ["team", "swarm", "collaboration", "multi-agent", "orchestrator", "team-compose"]
 }

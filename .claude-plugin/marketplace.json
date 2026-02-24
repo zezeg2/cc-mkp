@@ -22,6 +22,14 @@
       "version": "1.0.0",
       "category": "developer-tools",
       "keywords": ["ast-refactor", "refactor", "rename", "references", "tree-sitter", "ast"]
+    },
+    {
+      "name": "team-orchestrator",
+      "source": "./plugins/team-orchestrator",
+      "description": "Q&A-driven agent team composition and collaboration orchestrator using Claude Code Teams with automatic skill equipping",
+      "version": "0.1.0",
+      "category": "developer-tools",
+      "keywords": ["team", "swarm", "collaboration", "multi-agent", "orchestrator", "team-compose"]
     }
   ]
 }
