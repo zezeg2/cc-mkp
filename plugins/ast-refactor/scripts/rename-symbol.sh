@@ -181,15 +181,16 @@ while IFS= read -r file; do
   if [ "$DRY_RUN" = true ]; then
     for ln in "${UNIQUE_LINES[@]}"; do
       original=$(sed -n "${ln}p" "$file")
-      modified=$(echo "$original" | sed "s/\b${OLD_SYMBOL}\b/${NEW_SYMBOL}/g")
+      modified=$(echo "$original" | perl -pe "s/\\b\Q${OLD_SYMBOL}\E\\b/${NEW_SYMBOL}/g")
       CHANGES+=("$file:$ln: $original -> $modified")
     done
   else
-    SED_CMD=""
+    PERL_COND=""
     for ln in "${UNIQUE_LINES[@]}"; do
-      SED_CMD+="${ln}s/\b${OLD_SYMBOL}\b/${NEW_SYMBOL}/g;"
+      [ -n "$PERL_COND" ] && PERL_COND+=" || "
+      PERL_COND+="\$. == ${ln}"
     done
-    sed -i '' "$SED_CMD" "$file"
+    perl -i -pe "s/\\b\Q${OLD_SYMBOL}\E\\b/${NEW_SYMBOL}/g if (${PERL_COND})" "$file"
 
     for ln in "${UNIQUE_LINES[@]}"; do
       CHANGES+=("$file:$ln")

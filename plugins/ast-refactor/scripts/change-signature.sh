@@ -789,7 +789,7 @@ while IFS= read -r file; do
           # Check if any argument uses the named keyword style: old_name=value
           if echo "$args_inner" | grep -q "\b${rn_old}[[:space:]]*="; then
             if [ "$DRY_RUN" = false ]; then
-              sed -i '' "${call_line}s/\b${rn_old}\([[:space:]]*=\)/${rn_new}\1/" "$file"
+              perl -i -pe "s/\\b\Q${rn_old}\E(\\s*=)/${rn_new}\$1/ if \$. == ${call_line}" "$file"
             fi
             # Only add to call sites if not already counted
             already_counted=false
