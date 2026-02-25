@@ -27,7 +27,8 @@ For role "fe-dev":
 
 ### Step 2: External Skill Search
 
-When local skills are insufficient for a role, search the external registry.
+Run for EVERY role regardless of local scan results. This ensures no superior
+external skills are missed and provides a complete skill landscape for the user.
 
 **Command**: `npx skills find [query]`
 **Registry**: https://skills.sh/
@@ -45,7 +46,25 @@ npx skills add <owner/repo@skill> -g -y
 The `-g` flag installs globally (available to all sessions).
 The `-y` flag skips confirmation prompts.
 
-### Step 3: Evaluate and Assign
+### Step 3: Present Consolidated Results
+
+Present local and external results side-by-side to the user for each role:
+
+```
+Role: fe-dev
+  Local skills found:
+    - frontend-design (frontend-design plugin) — production-grade UI creation
+    - test-driven-development (superpowers) — TDD workflow
+  External candidates (npx skills find "frontend react"):
+    - owner/repo@react-patterns — React component patterns [NEW]
+    - owner/repo@css-architecture — CSS architecture guide [NEW]
+  Recommendation: frontend-design + test-driven-development (local sufficient)
+```
+
+The user approves or modifies the assignment per role. Install any approved
+external skills before proceeding.
+
+### Step 4: Evaluate and Assign
 
 **Evaluation criteria:**
 - Does the skill match the agent's primary responsibilities?

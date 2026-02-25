@@ -27,7 +27,7 @@ to communicate. Key indicators:
 - A single agent or subagent would lack context for part of the work
 - The user explicitly requests team-based collaboration
 
-## 5-Phase Workflow
+## 7-Phase Workflow
 
 ### Phase 1: Intent Discovery (Q&A)
 
@@ -79,17 +79,18 @@ Present the proposed team composition to the user for approval before proceeding
 Before spawning teammates, identify and assign domain-specific skills to each role.
 This ensures each agent starts with the expertise their role demands.
 
-**Two-source discovery process:**
+**Two-source discovery process (both MUST execute):**
 
-1. **Local scan** (priority): Scan installed plugins for skills matching each role
+1. **Local scan**: Scan installed plugins for skills matching each role
    - Read `~/.claude/plugins/installed_plugins.json` for installed plugin paths
    - Scan each plugin's `skills/*/SKILL.md` frontmatter (name + description)
    - Match skills to roles by keyword relevance (see `references/skill-discovery.md`)
 
-2. **External search** (fallback): When local skills are insufficient
+2. **External search**: Run for EVERY role, regardless of local results
    - Run `npx skills find [role-keyword]` to search the skills.sh registry
-   - Present candidates to the user for approval before installing
-   - Install with `npx skills add <package> -g -y`
+   - Compare external candidates against local matches
+   - Present consolidated results to user: "Local: X skills, External: Y candidates"
+   - Install approved external skills with `npx skills add <package> -g -y`
 
 **Skill assignment rules:**
 - Each role receives 1-3 skills maximum (avoid context bloat)
@@ -155,6 +156,47 @@ and install relevant skills.
 - Prefer assigning tasks in ID order (lowest first)
 - Do not manually check teammate status; messages arrive automatically
 
+### Phase 6: Communication Log
+
+After team execution completes (before or after TeamDelete), compile the full
+communication log from the session and save to `docs/team_plan/`.
+
+**File naming**: `docs/team_plan/{team-name}-comms-log.md`
+
+**Log structure:**
+- Chronological record of all inter-agent messages (sender, receiver, timestamp, summary)
+- Task state transitions (pending → in_progress → completed, with owner and timestamp)
+- Key decisions and interface agreements (API specs, protocol handshakes)
+- Blockers encountered and how they were resolved
+
+**Capture sources:**
+- SendMessage calls (DMs and broadcasts)
+- TaskUpdate state changes
+- Teammate idle/shutdown notifications
+- Integration fixes applied during T21-equivalent tasks
+
+For the log template, consult `references/completion-report-template.md`.
+
+### Phase 7: Completion Report
+
+Generate a final work report summarizing the entire team effort and save to `docs/team_plan/`.
+
+**File naming**: `docs/team_plan/{team-name}-report.md`
+
+**Report sections:**
+
+1. **Executive Summary** — What was built, team size, total duration
+2. **Team Roster** — Agent names, roles, equipped skills, task counts
+3. **Task Completion Matrix** — All tasks with status, owner, phase, key commits
+4. **Test Results** — Total tests per package, pass/fail counts
+5. **Integration Fixes** — Issues found during integration and how they were resolved
+6. **Communication Stats** — Message count per agent, broadcast count, key handoff points
+7. **Skill Usage** — Which skills were equipped, which were actually invoked, external skills discovered
+8. **Artifacts** — List of all generated documents (design doc, plan, guide, comms log)
+9. **Lessons Learned** — What worked well, what could improve for next team run
+
+For the report template, consult `references/completion-report-template.md`.
+
 ## Quick Reference: Team Templates
 
 | Template | Roles | Use Case |
@@ -175,3 +217,4 @@ For detailed templates, consult `references/team-templates.md`.
 - **`references/skill-discovery.md`** - Skill discovery process: local scanning, external search, role-to-skill mapping
 - **`references/collaboration-guide-template.md`** - Markdown template for the collaboration guide document
 - **`references/team-api-workflow.md`** - Detailed Team API usage: TeamCreate, TaskCreate, SendMessage, shutdown flow
+- **`references/completion-report-template.md`** - Templates for communication log and final completion report
