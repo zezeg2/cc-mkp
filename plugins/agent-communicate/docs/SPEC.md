@@ -92,7 +92,7 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 
 | Skill | Default Timeout |
 |-------|----------------|
-| `ask` | 60s |
+| `ask` | 180s |
 | `review` | 180s |
 | `delegate` | 300s |
 
@@ -134,7 +134,7 @@ timeout inside a subagent.
 ### Passive Reception (listener.sh)
 
 ```
-Bash run_in_background (timeout: 600000ms)
+Bash run_in_background (timeout: 1800000ms)
   └─ listener.sh (self-contained polling loop)
        ├─ Poll partner's message file (3s interval)
        ├─ Update heartbeat (30s interval)
@@ -221,7 +221,7 @@ Actions:
   2. Generate channel ID, create directory structure
   3. Write meta.json (status: "open")
   4. Initialize manifest.jsonl (empty file)
-  5. Start listener.sh via Bash run_in_background (timeout: 600000ms)
+  5. Start listener.sh via Bash run_in_background (timeout: 1800000ms)
 Output:
   "Channel ch-a1b2c3 opened. Run /enter ch-a1b2c3 in the other session"
 ```
@@ -235,7 +235,7 @@ Args:
 Actions:
   1. Verify channel exists & status is "open"
   2. Write guest info to meta.json, set status: "connected"
-  3. Start listener.sh via Bash run_in_background (timeout: 600000ms)
+  3. Start listener.sh via Bash run_in_background (timeout: 1800000ms)
   4. Notify host of connection (tell)
 Output:
   "Joined channel ch-a1b2c3. Partner: backend"
@@ -268,10 +268,10 @@ Output:
 | Item | Value |
 |------|-------|
 | Message polling interval | 3s (default), 1-10s configurable |
-| Listener duration | 10 minutes (600s), then silent respawn |
-| Bash timeout setting | 600000ms (matches listener duration) |
+| Listener duration | 30 minutes (1800s), then silent respawn |
+| Bash timeout setting | 1800000ms (matches listener duration) |
 | Heartbeat update interval | 30s |
-| Heartbeat expiry threshold | 90s without update |
+| Heartbeat expiry threshold | 300s (5min) without update |
 | On heartbeat expiry | Auto-delete channel |
 | Orphan cleanup | Delete expired channels on `/open` |
 
@@ -283,7 +283,7 @@ Output:
 ```bash
 # Long-running polling loop with heartbeat management
 # Args: channel_path, watch_file(host|guest), role(host|guest), last_read_line
-# Runs for up to 10 minutes, exits on: message detected, channel closed, or timeout
+# Runs for up to 30 minutes, exits on: message detected, channel closed, or timeout
 # Output: Structured status (STATUS/LINES_READ/DATA lines)
 ./listener.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest host 0
 ```
@@ -332,7 +332,7 @@ Output:
 | Shared file exceeds size limit | "File size limit exceeded (max 10MB)" |
 | Channel storage exceeds limit | "Channel storage limit exceeded (max 50MB)" |
 | Shared file read failure | Skip file, show warning |
-| Response timeout | "No response (60s timeout)" |
+| Response timeout | "No response (180s timeout)" |
 | Both sides close simultaneously | First deletion succeeds, other gets "Already closed" |
 | Both sides crash | Orphan cleanup on next `/open` |
 

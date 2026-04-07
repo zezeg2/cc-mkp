@@ -12,7 +12,7 @@
 set -euo pipefail
 
 CHANNELS_ROOT="$1"
-EXPIRY_SECONDS=30
+EXPIRY_SECONDS=300
 
 # Exit if channels directory doesn't exist
 if [ ! -d "$CHANNELS_ROOT" ]; then

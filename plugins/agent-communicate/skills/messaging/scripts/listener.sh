@@ -2,7 +2,7 @@
 # listener.sh — Long-running polling loop with heartbeat management
 #
 # Usage: listener.sh <channel_path> <watch_file: host|guest> <role: host|guest> <last_read_line>
-# Runs for up to 10 minutes. Exits when: message detected, channel closed, partner disconnected, or timeout.
+# Runs for up to 30 minutes. Exits when: message detected, channel closed, partner disconnected, or timeout.
 #
 # Output format (structured, parseable by main agent):
 #   STATUS: MESSAGES|CHANNEL_CLOSED|PARTNER_DISCONNECTED|TIMEOUT
@@ -21,7 +21,7 @@ ROLE="$3"          # "host" or "guest" — this session's role (for heartbeat)
 LAST_READ_LINE="${4:-0}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-MAX_SECONDS=600    # 10 minutes
+MAX_SECONDS=1800   # 30 minutes
 POLL_INTERVAL=3
 HEARTBEAT_INTERVAL=30
 ELAPSED=0
@@ -74,7 +74,7 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
       PARTNER_HB=$(cat "$HB_FILE")
       NOW=$(date +%s)
       DIFF=$((NOW - PARTNER_HB))
-      if [ $DIFF -gt 90 ]; then
+      if [ $DIFF -gt 300 ]; then
         echo "STATUS: PARTNER_DISCONNECTED"
         exit 0
       fi

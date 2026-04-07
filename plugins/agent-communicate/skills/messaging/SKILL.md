@@ -44,7 +44,7 @@ Spawn a **foreground** subagent that:
 3. Returns when a response with matching `in_reply_to` is found
 4. Returns timeout error if no response within the limit
 
-Timeout defaults: `ask` 60s, `review` 180s, `delegate` 300s.
+Timeout defaults: `ask` 180s, `review` 180s, `delegate` 300s.
 
 ## Sharing Files
 
@@ -60,7 +60,7 @@ Attachments can be included with **any** skill, not just `share`.
 
 ## Receiving Messages
 
-Message reception is handled by `listener.sh` running via `Bash run_in_background` (timeout: 600000ms). The script polls for up to 10 minutes and only returns when messages are detected, the channel is closed, or the timeout expires. When a message is received:
+Message reception is handled by `listener.sh` running via `Bash run_in_background` (timeout: 1800000ms). The script polls for up to 30 minutes and only returns when messages are detected, the channel is closed, or the timeout expires. When a message is received:
 
 1. The listener returns the message content to the main agent
 2. The main agent processes the message (respond, execute, etc.)
@@ -96,4 +96,4 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`poll.sh`** — Check for new messages since last read line
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
-- **`listener.sh`** — Long-running polling loop (up to 10 min) with heartbeat management; run via `Bash run_in_background` with `timeout: 600000`
+- **`listener.sh`** — Long-running polling loop (up to 30 min) with heartbeat management; run via `Bash run_in_background` with `timeout: 1800000`
