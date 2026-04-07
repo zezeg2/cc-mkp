@@ -33,37 +33,64 @@ v1.0.0  "팀으로 된다"
 
 ---
 
-## v0.2.0 — Autonomy (planned)
+## v0.2.0 — Autonomy (complete)
 
 ### Problem
 Agents can communicate, but autonomous multi-turn interactions (debate, review cycles) still require manual orchestration or break down due to skill interpretation differences.
 
-### Features
+### Features Implemented
 
-#### 1. debate-loop.sh — Automated turn management
-- Script-level round counting and turn switching
-- Auto-termination after N rounds with summary generation
-- No reliance on agent interpretation of DEBATE_LOOP convention
+#### 1. Channel archiving to project .claude/ on close
+- Channels automatically archived to `~/.claude/agent-communicate/archive/` when closed
+- Preserves conversation history for post-session review and audit
+- Clean separation between active channels and archived records
 
-#### 2. Response skill protocol
-- Formalize response conventions: review → review-response, delegate → delegate-response
-- Receiving agent uses the correct response skill, not generic tell
-- Validation in listener processing
+#### 2. /history --list and --channel for past channels
+- `--list` flag shows all archived channels with timestamps and participants
+- `--channel <id>` retrieves full history from archived channel
+- Enables conversation continuity across session boundaries
 
-#### 3. User intervention controls
-- Toggle for autonomous execution: `--auto` (default) vs `--confirm`
-- delegate with `--confirm`: agent shows plan, waits for user approval before executing
-- Applies to delegate and review-triggered modifications
+#### 3. Continuous listener + notification watcher (gap-free messaging)
+- listener.sh runs continuously without gaps between polls
+- notification watcher monitors manifest.jsonl changes in real-time
+- Guarantees no message loss during autonomous interactions
 
-#### 4. Configurable polling interval
-- Environment variable or meta.json setting
-- Remove "1-10s configurable" from spec if not implementing
-- Default 3s remains appropriate for most use cases
+#### 4. Best practice: long content as shared files
+- Agents automatically use `share` skill for content >500 chars
+- Large responses stored as files rather than inline messages
+- Reduces channel file bloat and improves readability
 
 ### Out of scope for v0.2.0
 - Multi-session channels
 - Channel persistence across session restarts
-- /history advanced features (filtering, pagination)
+- /history advanced filtering beyond --list and --channel
+
+---
+
+## v0.2.1 — Reliability & Automation (planned)
+
+### Features
+
+#### 1. python3 availability check in listener scripts
+- Detect and handle environments where python is not available
+- Graceful fallback to shell-only implementations
+- Compatibility with restricted execution environments
+
+#### 2. manifest.jsonl flock-based locking
+- Atomic writes to manifest.jsonl using flock
+- Race condition prevention for concurrent message appends
+- Guaranteed message ordering in multi-agent scenarios
+
+#### 3. debate-loop.sh automated turn management
+- Script-level round counting and turn switching
+- Auto-termination after N rounds with summary generation
+- No reliance on agent interpretation of DEBATE_LOOP convention
+- Integration with debate skill for fully autonomous structured debate
+
+#### 4. Configurable polling interval
+- Environment variable (`AGENT_COMM_POLL_INTERVAL`) or meta.json setting
+- Allows tuning for different use cases (aggressive polling vs. low latency)
+- Default 3s remains appropriate for most scenarios
 
 ---
 
@@ -84,10 +111,11 @@ Individual skills work, but complex workflows (review → fix → re-review) req
 - Chain message triggers next skill automatically
 - Pipeline status tracking
 
-#### 3. Concurrency safety
-- File locking for simultaneous writes (flock-based)
-- Race condition prevention for manifest.jsonl
-- Atomic message append guarantee
+#### 3. Turn Protocol (발언 프로토콜)
+- Foundation for both 1:1 autonomous loops and 1:N multi-agent coordination
+- Turn-based message metadata: `turn: 2/5`, `speaker: role`, `ack_required: true`
+- Synchronization barrier: next speaker waits for all participants to ack
+- Supports multiple distribution models: round-robin, token-passing, leader-mediated
 
 #### 4. /history advanced features
 - Filter by skill: `/history --skill debate`
@@ -97,30 +125,88 @@ Individual skills work, but complex workflows (review → fix → re-review) req
 
 ---
 
-## v1.0.0 — Team Collaboration (planned)
+## v0.4.0 — Multi-Agent Channels (planned)
 
 ### Problem
-1:1 communication limits collaboration patterns. Real-world development involves multiple specialists (backend, frontend, infra, QA) that need coordinated communication.
+1:1 limits collaboration. Real development involves multiple specialists (backend, frontend, infra, QA) that need coordinated communication with structured turn-taking.
 
 ### Features
 
-#### 1. Multi-session channels (1:N)
-- Multiple agents join a single channel
-- Role-based message routing
-- Broadcast and directed messaging
+#### 1. 1:N channel support
+- `meta.json`: `host/guest` → `participants: [{role, ...}, ...]`
+- Message files: `host.jsonl + guest.jsonl` → single `messages.jsonl` with `from` field
+- `/enter`: remove 1-guest limit, multiple agents join
+- `/open --mode 1:n`: explicit multi-agent channel creation
+- Self-message filtering in poll.sh (skip own messages)
 
-#### 2. Channel persistence
+#### 2. Turn distribution & speaking order (발언권 분배)
+- **Round-robin**: fixed order rotation (standup, status reports)
+- **Token-passing**: only token holder can speak (structured debate)
+- **Leader-mediated**: leader assigns speaking rights (task distribution)
+- **Free + queue**: anyone speaks, processed in timestamp order (brainstorm)
+- Turn metadata in messages: `turn: 2/5`, `speaker: "backend"`, `next: "frontend"`
+
+#### 3. Synchronization barrier (전원 컨텍스트 인지)
+- After each message, all participants must ack before next turn
+- `ack` message type with participant tracking
+- Barrier state in channel: `pending_acks: ["frontend", "qa"]`
+- Timeout for ack (participant unresponsive → skip or pause)
+```
+A: [발언] ──────────────────────→
+B:         ← [수신] → [ack] ───→
+C:         ← [수신] → [ack] ───→
+                     전원 ack → 다음 발언자
+```
+
+#### 4. Voting & decision-making (투표/의사결정)
+- `vote` skill: propose options → each participant votes
+- Modes: majority, unanimous, weighted (by role priority)
+- Vote status tracking: `votes: {backend: "A", frontend: "B", qa: "A"}`
+- Auto-resolve when threshold reached
+- Tie-breaking: leader decides or additional round
+
+#### 5. Task distribution (태스크 분배)
+- Leader sends task breakdown → each subtask delegated to specific participant
+- Parallel execution: all participants work simultaneously
+- Completion barrier: leader waits for all subtasks done
+- Result aggregation: leader synthesizes results
+```
+Leader: "로그인 구현"
+  → backend: API 구현 (delegate)
+  → frontend: UI 구현 (delegate)
+  → qa: 테스트 작성 (delegate)
+  → Leader: 전원 완료 → 통합 리뷰
+```
+
+#### 6. Review committee (리뷰 위원회)
+- Code/design submitted to multiple reviewers simultaneously
+- Independent reviews → auto-synthesized feedback
+- Consensus check: agree/disagree tracking
+- Final decision by submitter or vote
+
+---
+
+## v1.0.0 — Production Platform (planned)
+
+### Features
+
+#### 1. Channel persistence
 - Channels survive session restarts
 - Reconnect to existing channel with full history
 - Explicit lifecycle: create → use → archive
 
-#### 3. Channel templates
+#### 2. Channel templates
 - Pre-configured channel types:
-  - `backend-frontend`: API contract negotiation
-  - `code-review`: structured review workflow
-  - `design-discussion`: debate-based design decisions
-  - `task-distribution`: delegate-based work assignment
-- Templates define default skills, roles, and workflows
+  - `backend-frontend`: API contract negotiation, turn protocol: token-passing
+  - `code-review`: review committee, turn protocol: round-robin
+  - `design-discussion`: debate + voting, turn protocol: free + queue
+  - `task-distribution`: leader-mediated delegation
+- Templates define default skills, roles, turn protocol, and workflows
+
+#### 3. Persona & role behavior
+- `--persona "You are a senior architect. Challenge design decisions."`
+- Role-based system prompt injection on channel join
+- Channel-specific behavior modification
 
 #### 4. Integration with team-orchestrator
 - Bridge with the team-orchestrator plugin

@@ -139,44 +139,57 @@ claude --plugin-dir /path/to/agent-communicate
 ## 아키텍처
 
 ```
-~/.claude/agent-communicate/channels/{channel-id}/
-├── meta.json           채널 메타정보 (역할, 상태)
-├── host.jsonl          host → guest 메시지 (JSONL)
-├── guest.jsonl         guest → host 메시지 (JSONL)
-├── heartbeat/          연결 상태 감시
-└── shared/files/       공유 파일 저장소
+~/.claude/agent-communicate/
+├── channels/{channel-id}/       활성 채널 (진행 중)
+│   ├── meta.json                채널 메타정보 (역할, 상태)
+│   ├── host.jsonl               host → guest 메시지 (JSONL)
+│   ├── guest.jsonl              guest → host 메시지 (JSONL)
+│   ├── heartbeat/               연결 상태 감시
+│   └── shared/files/            공유 파일 저장소
+└── archive/{channel-id}/        종료된 채널 기록 (영구 보관)
 ```
 
 - **파일 기반 통신**: 외부 서버/인프라 불필요
-- **listener.sh**: 30분간 폴링, 메시지 감지 시에만 알림
+- **Continuous listener + notification watcher**: 메시지를 놓치지 않는 gap-free 폴링
+  - listener.sh는 연속 실행, 변화 감지 시에만 알림
+  - manifest.jsonl의 실시간 변화를 감시하는 notification watcher
+  - 자율적 상호작용(debate, delegate) 중 메시지 손실 방지
 - **heartbeat**: 30초마다 갱신, 300초 미갱신 시 연결 끊김 판정
-- **채널 종료 시 모든 데이터 삭제**: 순수 전송 파이프
+- **채널 종료 시 자동 아카이빙**: 채널 종료 → `archive/` 이동 → `/history --list` 조회 가능
 
 ---
 
 ## 로드맵
 
 ```
-v0.1.x  "통신이 된다"        ← 현재
-v0.2.x  "자율적으로 된다"
-v0.3.x  "체계적으로 된다"
-v1.0.0  "팀으로 된다"
+v0.1.x  "통신이 된다"          ✓ 완료
+v0.2.x  "자율적으로 된다"      ✓ 완료
+v0.3.x  "체계적으로 된다"      → 계획 중
+v0.4.x  "여럿이 된다"          → 계획 중
+v1.0.0  "프로덕션으로 된다"    → 계획 중
 ```
 
-### v0.2.0 (계획)
-- debate 자동 턴 관리 스크립트
-- 응답 스킬 프로토콜 강화 (review → review-response)
-- 사용자 개입 컨트롤 (`--confirm` 옵션)
-- 폴링 간격 설정
+### v0.2.1 (완료)
+- ✓ python3 가용성 검사
+- ✓ manifest.jsonl flock 기반 잠금
+- ✓ debate-loop.sh 자동 턴 관리
+- ✓ 폴링 간격 설정 (AGENT_COMM_POLL_INTERVAL)
 
 ### v0.3.0 (계획)
 - 양방향 자율 대화 루프
 - 스킬 체이닝 (review → fix → re-review 파이프라인)
-- 동시성 방어 (파일 잠금)
+- 발언 프로토콜 (turn protocol)
 - /history 고급 기능
 
-### v1.0.0 (계획)
+### v0.4.0 (계획)
 - 1:N 멀티세션 채널
+- 발언권 분배 (라운드 로빈, 토큰 패싱, 리더 중재)
+- 동기화 장벽 (전원 ack 후 다음 발언)
+- 투표/의사결정
+- 태스크 분배 (병렬 delegate)
+- 리뷰 위원회
+
+### v1.0.0 (계획)
 - 채널 지속성 (세션 재시작 후 재접속)
 - 채널 템플릿 (백엔드-프론트, 코드리뷰, 설계토론)
 - team-orchestrator 플러그인 연동
