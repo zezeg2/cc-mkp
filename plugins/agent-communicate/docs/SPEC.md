@@ -18,9 +18,10 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
         ├── heartbeat/
         │   ├── host               # timestamp
         │   └── guest              # timestamp
-        └── shared/
-            ├── files/             # Shared file originals
-            └── manifest.jsonl     # Shared file list (append-only)
+        ├── shared/
+        │   ├── files/             # Shared file originals
+        │   └── manifest.jsonl     # Shared file list (append-only)
+        └── chains/                # Skill chain state files
 ```
 
 ### Archive Directory Structure (per-project)
@@ -60,21 +61,23 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 ```json
 {
   "id": "msg-001",
+  "seq": 5,
   "timestamp": "2026-04-07T10:31:00Z",
-  "skill": "ask | tell | chat | chat:end | share | review | delegate | debate | debate:end",
-  "content": "Send me the user API endpoint list",
+  "skill": "ask | tell | chat | ...",
+  "content": "...",
   "in_reply_to": null,
-  "attachments": [
-    {
-      "file_id": "f-001",
-      "filename": "user-type.ts",
-      "description": "User type definition"
-    }
-  ]
+  "auto": false,
+  "ttl": null,
+  "chain": null,
+  "attachments": [...]
 }
 ```
 
 - `in_reply_to`: Reference to original message ID when responding
+- `auto`: Whether this message was sent autonomously
+- `ttl`: Remaining autonomous responses allowed (decremented each turn)
+- `seq`: Per-sender sequence number (auto-calculated)
+- `chain`: Skill chain state `{id, step}` or null
 - `attachments`: **Available in all skills** (skill-independent)
 
 ---
@@ -297,6 +300,31 @@ Output:
 
 ---
 
+## 8a. Autonomous Loop Protocol
+
+| Item | Value |
+|------|-------|
+| `auto` field | Marks autonomous messages (`true/false`) |
+| `ttl` field | Decremented each auto-response, stops at 0 |
+| Hard ceiling | 20 auto messages per channel (both participants combined) |
+| Default TTL | 10 when starting a new auto chain |
+| TTL=0 behavior | Auto-response rejected with "TTL exhausted" error |
+
+---
+
+## 8b. Skill Chains
+
+Predefined multi-step workflows tracked via `chain` field:
+
+| Chain | Workflow |
+|-------|---------|
+| `review-fix` | review → delegate(fix, user confirm) → re-review |
+| `consult` | ask → follow-up → conclusion |
+
+Chain state stored at `{channel}/chains/{id}.json`.
+
+---
+
 ## 9. Script Interfaces
 
 ### listener.sh
@@ -319,10 +347,12 @@ Output:
 ### send.sh
 ```bash
 # Send message
-# Args: channel_path, sender(host|guest), skill, content, [in_reply_to], [attachment_paths...]
-./send.sh <channel_path> host ask "Send me the API spec"
-./send.sh <channel_path> guest tell "Done" msg-001
-./send.sh <channel_path> host share "Type definition" "" ./src/types/user.ts
+# Args: <channel_path> <sender> <skill> <content>
+# Flags: [--reply-to <id>] [--auto] [--ttl <n>] [--attach <file>...] [--chain-id <id>] [--chain-step <n>]
+./send.sh <channel_path> host ask "question" --reply-to msg-001 --auto --ttl 5
+./send.sh <channel_path> guest tell "Done" --reply-to msg-001
+./send.sh <channel_path> host share "Type definition" --attach ./src/types/user.ts
+./send.sh <channel_path> host review "review this" --chain-id chain-abc --chain-step 0
 ```
 
 ### heartbeat.sh

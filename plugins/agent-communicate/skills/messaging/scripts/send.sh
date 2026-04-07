@@ -1,12 +1,20 @@
 #!/bin/bash
 # send.sh — Send a message through a channel
 #
-# Usage: send.sh <channel_path> <sender: host|guest> <skill> <content> [in_reply_to] [attachment_paths...]
+# Usage: send.sh <channel_path> <sender: host|guest> <skill> <content> [flags...]
+#
+# Flags:
+#   --reply-to <msg_id>   Set in_reply_to field
+#   --auto                Mark message as auto-generated
+#   --ttl <n>             Set TTL (requires --auto)
+#   --attach <filepath>   Attach a file (repeatable)
+#   --chain-id <id>       Set chain identifier
+#   --chain-step <n>      Set chain step number
 #
 # Examples:
 #   ./send.sh <path> host ask "Send me the API spec"
-#   ./send.sh <path> guest tell "Done" msg-001
-#   ./send.sh <path> host share "Type definition" "" ./src/types/user.ts
+#   ./send.sh <path> guest tell "Done" --reply-to msg-001
+#   ./send.sh <path> host share "Type definition" --attach ./src/types/user.ts
 
 set -euo pipefail
 
@@ -43,18 +51,61 @@ append_with_lock() {
 }
 
 CONTENT="$4"
-IN_REPLY_TO="${5:-}"
-shift 5 2>/dev/null || shift $#
+shift 4
 
-# Remaining args are attachment file paths
-set +u
-ATTACHMENT_PATHS=("$@")
-set -u
+# Parse optional flags
+IN_REPLY_TO=""
+AUTO=false
+TTL=""
+ATTACHMENT_PATHS=()
+CHAIN_ID=""
+CHAIN_STEP=""
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --reply-to)   IN_REPLY_TO="$2"; shift 2 ;;
+    --auto)       AUTO=true; shift ;;
+    --ttl)        TTL="$2"; shift 2 ;;
+    --attach)     ATTACHMENT_PATHS+=("$2"); shift 2 ;;
+    --chain-id)   CHAIN_ID="$2"; shift 2 ;;
+    --chain-step) CHAIN_STEP="$2"; shift 2 ;;
+    *)            shift ;;
+  esac
+done
 
 # Check channel exists
 if [ ! -d "$CHANNEL_PATH" ]; then
   echo "ERROR: Channel not found"
   exit 1
+fi
+
+# Auto-calculate seq
+SEQ=$(wc -l < "${CHANNEL_PATH}/${SENDER}.jsonl" 2>/dev/null | tr -d ' ')
+[ -z "$SEQ" ] && SEQ=0
+
+# TTL and auto validation
+if [ "$AUTO" = true ]; then
+  # Default TTL if not specified
+  [ -z "$TTL" ] && TTL=10
+
+  # Reject TTL=0
+  if [ "$TTL" = "0" ]; then
+    echo "ERROR: TTL exhausted (0)"
+    exit 1
+  fi
+
+  # Hard ceiling: max 20 auto messages per channel
+  AUTO_COUNT=0
+  for f in "$CHANNEL_PATH/host.jsonl" "$CHANNEL_PATH/guest.jsonl"; do
+    if [ -f "$f" ]; then
+      FILE_AUTO=$(grep -c '"auto":true' "$f" 2>/dev/null) || FILE_AUTO=0
+      AUTO_COUNT=$((AUTO_COUNT + FILE_AUTO))
+    fi
+  done
+  if [ "$AUTO_COUNT" -ge 20 ]; then
+    echo "ERROR: Auto message ceiling reached (20 per channel)"
+    exit 1
+  fi
 fi
 
 # Generate message ID
@@ -70,10 +121,6 @@ if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
   ATTACHMENTS_JSON="["
   FIRST=true
   for filepath in "${ATTACHMENT_PATHS[@]}"; do
-    # Skip empty strings and non-path arguments
-    [ -z "$filepath" ] && continue
-    [[ "$filepath" != /* && "$filepath" != ./* && "$filepath" != ../* && "$filepath" != ~/* ]] && continue
-
     if [ ! -f "$filepath" ]; then
       echo "WARNING: File not found: $filepath"
       continue
@@ -123,8 +170,20 @@ if [ -n "$IN_REPLY_TO" ]; then
   REPLY_FIELD="\"${IN_REPLY_TO}\""
 fi
 
+# Build auto and ttl JSON values
+AUTO_JSON="false"
+[ "$AUTO" = true ] && AUTO_JSON="true"
+TTL_JSON="null"
+[ -n "$TTL" ] && TTL_JSON="$TTL"
+
+# Build chain JSON value
+CHAIN_JSON="null"
+if [ -n "$CHAIN_ID" ]; then
+  CHAIN_JSON="{\"id\":\"${CHAIN_ID}\",\"step\":${CHAIN_STEP:-0}}"
+fi
+
 # Build and append message
-MESSAGE="{\"id\":\"${MSG_ID}\",\"timestamp\":\"${TIMESTAMP}\",\"skill\":\"${SKILL}\",\"content\":${ESCAPED_CONTENT},\"in_reply_to\":${REPLY_FIELD},\"attachments\":${ATTACHMENTS_JSON}}"
+MESSAGE="{\"id\":\"${MSG_ID}\",\"seq\":${SEQ},\"timestamp\":\"${TIMESTAMP}\",\"skill\":\"${SKILL}\",\"content\":${ESCAPED_CONTENT},\"in_reply_to\":${REPLY_FIELD},\"auto\":${AUTO_JSON},\"ttl\":${TTL_JSON},\"chain\":${CHAIN_JSON},\"attachments\":${ATTACHMENTS_JSON}}"
 
 append_with_lock "${CHANNEL_PATH}/${SENDER}.jsonl" "$MESSAGE"
 

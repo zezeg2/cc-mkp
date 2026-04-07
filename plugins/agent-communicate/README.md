@@ -164,7 +164,7 @@ claude --plugin-dir /path/to/agent-communicate
 ```
 v0.1.x  "통신이 된다"          ✓ 완료
 v0.2.x  "자율적으로 된다"      ✓ 완료
-v0.3.x  "체계적으로 된다"      → 계획 중
+v0.3.x  "체계적으로 된다"      ✓ 완료
 v0.4.x  "여럿이 된다"          → 계획 중
 v1.0.0  "프로덕션으로 된다"    → 계획 중
 ```
@@ -175,11 +175,11 @@ v1.0.0  "프로덕션으로 된다"    → 계획 중
 - ✓ debate-loop.sh 자동 턴 관리
 - ✓ 폴링 간격 설정 (AGENT_COMM_POLL_INTERVAL)
 
-### v0.3.0 (계획)
-- 양방향 자율 대화 루프
-- 스킬 체이닝 (review → fix → re-review 파이프라인)
-- 발언 프로토콜 (turn protocol)
-- /history 고급 기능
+### v0.3.0 (완료)
+- ✓ 양방향 자율 대화 루프 (--auto, --ttl 플래그, TTL 차감)
+- ✓ 하드 상한선: 채널당 최대 20개 자동 메시지
+- ✓ 스킬 체이닝 (review-fix, consult — chain-id/chain-step)
+- ✓ 자율 루프 프로토콜 문서화 (open.md, enter.md)
 
 ### v0.4.0 (계획)
 - 1:N 멀티세션 채널

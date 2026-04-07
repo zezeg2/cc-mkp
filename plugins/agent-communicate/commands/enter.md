@@ -93,6 +93,34 @@ When the notification watcher completes (background task notification):
    - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
    - `debate`: Extract DEBATE_LOOP:N, present your position autonomously, track rounds
    - `debate:end`: Output the debate summary to the user
+
+### Autonomous Response Conditions
+
+When responding autonomously to a received message (chat, review, delegate, debate):
+
+1. Check the received message's `auto` and `ttl` fields:
+   - If `auto: true` AND `ttl: 0`: do NOT auto-respond. Notify user: "Auto-response chain ended (TTL exhausted)"
+   - If `auto: true` AND `ttl: N` (N > 0): auto-respond with `--auto --ttl $((N-1))`
+   - If `auto: false` or no auto field: respond with `--auto --ttl 10` (start new auto chain)
+2. If send.sh rejects with "Auto message ceiling reached": stop auto-responding, notify user
+3. Always display the auto-response to the user with `[송신]` prefix before sending
+
+### Skill Chains
+
+Predefined skill chains for multi-step workflows:
+
+**review-fix** (review → delegate-fix → re-review):
+1. When a `review` response contains issues/problems/suggestions:
+   - Notify user: "Review found issues. Auto-fix and re-review? [Y/n]"
+   - On approval: send `delegate` with fix instructions + `--chain-id <id> --chain-step 1`
+   - On delegate completion: auto-send `review` for re-review + `--chain-id <id> --chain-step 2`
+2. Chain terminates when review has no issues or user declines
+
+**consult** (ask → follow-up → conclusion):
+1. After receiving an `ask` response, if follow-up needed:
+   - Auto-send follow-up `ask` with `--chain-id <id> --chain-step 1`
+   - After second response: send `tell` with conclusion + `--chain-id <id> --chain-step 2`
+
 3. Check for `---STATUS---` blocks (CHANNEL_CLOSED, PARTNER_DISCONNECTED, TIMEOUT)
 4. Extract `PROCESSED_THROUGH: N` from watcher output
 5. Respawn the notification watcher only (the continuous listener keeps running):

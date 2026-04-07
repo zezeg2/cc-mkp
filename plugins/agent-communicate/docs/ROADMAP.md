@@ -5,9 +5,9 @@
 Enable autonomous, structured collaboration between independent Claude Code sessions — evolving from basic messaging to team-level coordination.
 
 ```
-v0.1.x  "통신이 된다"        ← current
-v0.2.x  "자율적으로 된다"
-v0.3.x  "체계적으로 된다"
+v0.1.x  "통신이 된다"        ✓ 완료
+v0.2.x  "자율적으로 된다"    ✓ 완료
+v0.3.x  "체계적으로 된다"    ✓ 완료
 v1.0.0  "팀으로 된다"
 ```
 
@@ -94,34 +94,38 @@ Agents can communicate, but autonomous multi-turn interactions (debate, review c
 
 ---
 
-## v0.3.0 — Structured Workflows (planned)
+## v0.3.0 — Structured Workflows (complete)
 
 ### Problem
 Individual skills work, but complex workflows (review → fix → re-review) require manual chaining. Agents can't autonomously coordinate multi-step processes.
 
-### Features
+### Features Implemented
 
 #### 1. Bidirectional autonomous loop
 - Both agents run listener + auto-respond simultaneously
 - True autonomous conversation without manual respawn on either side
-- Turn-based protocol with `turn: 2/5` metadata in messages
+- `auto` and `ttl` fields in messages with TTL decrement per turn
+- Hard ceiling: 20 auto messages per channel
+- Default TTL: 10 when starting a new auto chain
 
 #### 2. Skill chaining / pipelines
-- Define workflows: `review → delegate-fix → re-review`
-- Chain message triggers next skill automatically
-- Pipeline status tracking
+- `review-fix`: review → delegate(fix) → re-review
+- `consult`: ask → follow-up → conclusion
+- `--chain-id` and `--chain-step` flags in send.sh
+- Chain state tracked in `{channel}/chains/` directory
 
-#### 3. Turn Protocol (발언 프로토콜)
-- Foundation for both 1:1 autonomous loops and 1:N multi-agent coordination
-- Turn-based message metadata: `turn: 2/5`, `speaker: role`, `ack_required: true`
-- Synchronization barrier: next speaker waits for all participants to ack
-- Supports multiple distribution models: round-robin, token-passing, leader-mediated
+#### 3. Autonomous response guidance in command docs
+- open.md and enter.md updated with Autonomous Response Conditions
+- TTL-based loop termination protocol documented
 
-#### 4. /history advanced features
-- Filter by skill: `/history --skill debate`
-- Filter by direction: `/history --from host`
-- Pagination for long conversations
-- Export to markdown
+#### 4. Updated specs and documentation
+- SPEC.md: message format updated with seq/auto/ttl/chain fields
+- SKILL.md: new Autonomous Loop Control and Skill Chains sections
+- send.sh: flag-based interface with --chain-id, --chain-step
+
+### Out of scope for v0.3.0
+- Turn Protocol (발언 프로토콜) — deferred to v0.4.0
+- /history advanced filtering — deferred
 
 ---
 

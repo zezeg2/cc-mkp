@@ -35,7 +35,9 @@ Use channel skills to communicate with the partner session. Each skill has diffe
 Write directly using the send script:
 ```bash
 bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/send.sh" \
-  <channel_path> <sender> <skill> <content> [in_reply_to] [attachment_paths...]
+  <channel_path> <sender> <skill> <content> \
+  [--reply-to <msg_id>] [--auto] [--ttl <n>] [--attach <file>] \
+  [--chain-id <id>] [--chain-step <n>]
 ```
 
 ### Request-response (ask, review, delegate)
@@ -70,6 +72,49 @@ For long responses (code reviews, delegate results, debate summaries), write con
 echo "review content..." > /tmp/review-result.md
 send.sh <channel_path> host share "Review result" "" /tmp/review-result.md
 ```
+
+## Autonomous Loop Control
+
+Messages support autonomous response chaining via `auto` and `ttl` fields.
+
+### Fields
+- `auto: true/false` — whether this message was sent autonomously
+- `ttl: N` — remaining autonomous responses allowed (decremented each turn)
+- `seq: N` — per-sender sequence number (auto-calculated)
+
+### Rules
+- Auto response: `--auto --ttl $((received_ttl - 1))`
+- TTL=0: auto-response rejected, chain ends
+- Hard ceiling: max 20 auto messages per channel (across both participants)
+- Default TTL: 10 when starting a new auto chain
+
+### send.sh Flag Syntax
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/send.sh" \
+  <channel_path> <sender> <skill> <content> \
+  [--reply-to <msg_id>] [--auto] [--ttl <n>] [--attach <file>] \
+  [--chain-id <id>] [--chain-step <n>]
+```
+
+## Skill Chains
+
+Multi-step workflows that trigger automatically:
+
+### review-fix
+`review → delegate(fix) → re-review`
+
+1. Send review request
+2. If issues found → user confirms → delegate fix
+3. Fix complete → auto re-review
+4. Chain ends when no issues or user declines
+
+### consult
+`ask → process → follow-up ask → conclusion`
+
+1. Send question
+2. Process answer
+3. If follow-up needed → auto ask
+4. Send conclusion
 
 ## Receiving Shared Files
 
@@ -201,7 +246,7 @@ The listener is never respawned mid-session — only the lightweight watcher is 
 
 All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 
-- **`send.sh`** — Write a message to the channel
+- **`send.sh`** — Write a message to the channel. Flags: `--reply-to`, `--auto`, `--ttl`, `--attach`, `--chain-id`, `--chain-step`
 - **`poll.sh`** — Check for new messages since last read line
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
