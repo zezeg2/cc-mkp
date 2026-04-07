@@ -60,9 +60,27 @@ Open a new communication channel for another Claude Code session to connect to.
 
 7. Spawn the `channel-listener` agent in background to poll `guest.jsonl` for incoming messages.
 
-8. Output to user:
+8. **Remember session context** for use with future commands:
+   - `channel_id`: the generated channel ID
+   - `channel_path`: `~/.claude/agent-communicate/channels/{channel-id}`
+   - `role`: `host`
+   - `watch_file`: `guest` (host reads from guest.jsonl)
+   - `last_read_line`: `0`
+
+9. Output to user:
    ```
    Channel {channel-id} opened.
    Run `/enter {channel-id}` in the other session.
    Role: {role}
    ```
+
+## Message Reception
+
+When the `channel-listener` agent returns with new messages:
+
+1. Process each message based on its `skill` field:
+   - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
+   - `tell`: Absorb the information into context, no response needed
+2. Update `last_read_line` by adding the number of messages received
+3. Spawn a new `channel-listener` agent in background with the updated `last_read_line`
+4. Continue with the user's current task
