@@ -19,8 +19,7 @@ LAST_PROCESSED="${3:-0}"
 MAX_WAIT=1800  # 30 minutes
 ELAPSED=0
 
-# Clear notification file
-> "$NOTIFY_FILE"
+# Do NOT clear notify file on start — it may already have a pending notification
 
 while [ $ELAPSED -lt $MAX_WAIT ]; do
   if [ -s "$NOTIFY_FILE" ]; then
