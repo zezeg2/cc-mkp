@@ -47,6 +47,9 @@ fi
 MSG_ID="msg-$(date +%s)-$(head -c 4 /dev/urandom | xxd -p)"
 TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
+# Escape content for JSON
+ESCAPED_CONTENT=$(echo "$CONTENT" | python3 -c "import sys,json; print(json.dumps(sys.stdin.read().strip()))")
+
 # Process attachments
 ATTACHMENTS_JSON="[]"
 if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
@@ -65,6 +68,16 @@ if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
       exit 1
     fi
 
+    # Check total channel storage (50MB limit)
+    if [ -d "${CHANNEL_PATH}/shared/files" ]; then
+      TOTAL_SIZE=$(du -sk "${CHANNEL_PATH}/shared/files" 2>/dev/null | cut -f1)
+      TOTAL_SIZE_BYTES=$((TOTAL_SIZE * 1024))
+      if [ $((TOTAL_SIZE_BYTES + FILE_SIZE)) -gt 52428800 ]; then
+        echo "ERROR: Channel storage limit exceeded (max 50MB)"
+        exit 1
+      fi
+    fi
+
     FILENAME=$(basename "$filepath")
     FILE_ID="f-$(date +%s)-$(head -c 4 /dev/urandom | xxd -p)"
     MIME=$(file --mime-type -b "$filepath")
@@ -73,7 +86,7 @@ if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
     cp "$filepath" "${CHANNEL_PATH}/shared/files/${FILE_ID}_${FILENAME}"
 
     # Append to manifest
-    echo "{\"id\":\"${FILE_ID}\",\"filename\":\"${FILENAME}\",\"from\":\"${SENDER}\",\"timestamp\":\"${TIMESTAMP}\",\"mime\":\"${MIME}\",\"size\":${FILE_SIZE}}" \
+    echo "{\"id\":\"${FILE_ID}\",\"filename\":\"${FILENAME}\",\"from\":\"${SENDER}\",\"timestamp\":\"${TIMESTAMP}\",\"description\":${ESCAPED_CONTENT},\"mime\":\"${MIME}\",\"size\":${FILE_SIZE}}" \
       >> "${CHANNEL_PATH}/shared/manifest.jsonl"
 
     if [ "$FIRST" = true ]; then
@@ -91,9 +104,6 @@ REPLY_FIELD="null"
 if [ -n "$IN_REPLY_TO" ]; then
   REPLY_FIELD="\"${IN_REPLY_TO}\""
 fi
-
-# Escape content for JSON
-ESCAPED_CONTENT=$(echo "$CONTENT" | python3 -c "import sys,json; print(json.dumps(sys.stdin.read().strip()))")
 
 # Build and append message
 MESSAGE="{\"id\":\"${MSG_ID}\",\"timestamp\":\"${TIMESTAMP}\",\"skill\":\"${SKILL}\",\"content\":${ESCAPED_CONTENT},\"in_reply_to\":${REPLY_FIELD},\"attachments\":${ATTACHMENTS_JSON}}"

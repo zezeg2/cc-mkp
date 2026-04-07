@@ -64,6 +64,12 @@ Join an existing communication channel opened by another session.
 
 When the listener script returns with new messages:
 
+0. (All skills) Display received/sent messages to the user:
+   - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
+   - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
+   - If attachments: `[파일] {filename}`
+   - If in_reply_to: `↩ {in_reply_to}`
+
 1. Process each message based on its `skill` field:
    - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
    - `tell`: Absorb the information into context, no response needed
