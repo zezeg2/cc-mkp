@@ -23,6 +23,16 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
             └── manifest.jsonl     # Shared file list (append-only)
 ```
 
+### Archive Directory Structure (per-project)
+
+```
+{project}/.claude/agent-communicate/
+└── archives/
+    └── {channel-id}/
+        ├── meta.json         # Enriched: closed_at, status=archived, message_count, shared_files
+        └── messages.jsonl    # Merged host+guest, time-sorted, with role field
+```
+
 ### Channel ID
 - Format: `ch-{random 6-digit hex}` (e.g., `ch-a1b2c3`)
 - Check for existing channel directory collision on creation
@@ -244,10 +254,20 @@ Output:
 ### `/close`
 ```yaml
 Actions:
-  1. Delete entire channel directory (including shared/)
-  2. Listener.sh auto-terminates (detects missing directory)
+  1. Send close notification
+  2. Archive channel to project .claude/agent-communicate/archives/
+  3. Delete entire channel directory
 Output:
   "Channel ch-a1b2c3 closed"
+```
+
+### `/history`
+```yaml
+/history:
+  Args:
+    lines: Number of messages (default 20)
+    --list: List archived channels from current project
+    --channel {id}: Show messages from archived channel
 ```
 
 ### `/status`
@@ -317,6 +337,13 @@ Output:
 # Clean up expired channels
 # Args: channels root path
 ./cleanup.sh ~/.claude/agent-communicate/channels
+```
+
+### archive.sh
+```bash
+# Archive channel data to project directory
+# Args: channel_path, archive_root
+./archive.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 /project/.claude/agent-communicate/archives
 ```
 
 ---

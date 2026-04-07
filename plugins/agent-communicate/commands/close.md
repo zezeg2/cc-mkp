@@ -19,15 +19,24 @@ Close the active communication channel and delete all associated data.
      ~/.claude/agent-communicate/channels/{channel-id} {role} tell "채널을 종료합니다."
    ```
 
-3. Delete the entire channel directory:
+3. Archive the channel to the project directory:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/archive.sh" \
+     ~/.claude/agent-communicate/channels/{channel-id} \
+     "$(pwd)/.claude/agent-communicate/archives"
+   ```
+   If archiving fails, warn the user but proceed with deletion.
+
+4. Delete the entire channel directory:
    ```bash
    rm -rf ~/.claude/agent-communicate/channels/{channel-id}
    ```
 
-4. The partner's listener will detect the close notification as a normal message.
+5. The partner's listener will detect the close notification as a normal message.
    If the notification wasn't received in time, the listener will detect the missing directory as `CHANNEL_CLOSED`.
 
-5. Output to user:
+6. Output to user:
    ```
    Channel {channel-id} closed.
+   Archived to .claude/agent-communicate/archives/{channel-id}/
    ```
