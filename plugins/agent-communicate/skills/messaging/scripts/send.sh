@@ -18,7 +18,9 @@ IN_REPLY_TO="${5:-}"
 shift 5 2>/dev/null || shift $#
 
 # Remaining args are attachment file paths
+set +u
 ATTACHMENT_PATHS=("$@")
+set -u
 
 # Check channel exists
 if [ ! -d "$CHANNEL_PATH" ]; then
