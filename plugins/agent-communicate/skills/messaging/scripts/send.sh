@@ -13,6 +13,21 @@ set -euo pipefail
 CHANNEL_PATH="$1"
 SENDER="$2"       # "host" or "guest"
 SKILL="$3"
+
+# Validate skill
+VALID_SKILLS="ask tell chat chat:end share review delegate debate debate:end"
+SKILL_VALID=false
+for valid in $VALID_SKILLS; do
+  if [ "$SKILL" = "$valid" ]; then
+    SKILL_VALID=true
+    break
+  fi
+done
+if [ "$SKILL_VALID" = false ]; then
+  echo "ERROR: Invalid skill '$SKILL'. Valid: $VALID_SKILLS"
+  exit 1
+fi
+
 CONTENT="$4"
 IN_REPLY_TO="${5:-}"
 shift 5 2>/dev/null || shift $#

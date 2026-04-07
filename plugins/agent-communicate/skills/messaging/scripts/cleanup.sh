@@ -6,7 +6,7 @@
 # Example:
 #   ./cleanup.sh ~/.claude/agent-communicate/channels
 #
-# Removes channels where BOTH host and guest heartbeats are expired (>30s)
+# Removes channels where BOTH host and guest heartbeats are expired (>300s / 5min)
 # or where the channel has no heartbeat files at all.
 
 set -euo pipefail

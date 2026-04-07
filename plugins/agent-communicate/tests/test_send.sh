@@ -40,4 +40,11 @@ echo "--- send: error on missing channel ---"
 RESULT=$(bash "$SCRIPTS/send.sh" "/tmp/nonexistent-$$" host tell "fail" 2>&1 || true)
 assert_contains "$RESULT" "ERROR"
 
+echo "--- send: rejects invalid skill ---"
+setup_test_channel
+RESULT=$(bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host "invalid-skill" "test" 2>&1 || true)
+assert_contains "$RESULT" "ERROR"
+assert_contains "$RESULT" "Invalid skill"
+teardown_test_channel
+
 print_results

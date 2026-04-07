@@ -147,7 +147,7 @@ Bash run_in_background (timeout: 1800000ms)
        ├─ If channel directory missing:
        │    ├─ Output "STATUS: CHANNEL_CLOSED"
        │    └─ exit 0
-       └─ On 10-minute timeout (no messages):
+       └─ On 30-minute timeout (no messages):
             ├─ Output "STATUS: TIMEOUT"
             └─ exit 0
 
@@ -189,17 +189,14 @@ STATUS: PARTNER_DISCONNECTED
 ### Active Waiting (ask, review, delegate)
 
 ```
-Bash (foreground, with timeout)
-  └─ listener.sh with response-matching mode
-       ├─ Write message to channel via send.sh
-       ├─ Poll partner's response file (3s interval)
-       ├─ On response with matching in_reply_to:
-       │    └─ Output response content, exit 0
-       └─ On timeout:
-            └─ Output "STATUS: TIMEOUT", exit 0
-
-Main agent:
-  ← Receives response and continues
+Main agent (foreground):
+  ├─ Send message via send.sh
+  ├─ Start listener.sh in foreground (blocking)
+  │    └─ listener.sh polls and returns when any message arrives
+  ├─ Check if response has matching in_reply_to
+  │    ├─ Yes → use the response, done
+  │    └─ No → process other messages, restart listener.sh
+  └─ On timeout → "no response (timeout)"
 ```
 
 ### Send-Only (tell, share, chat, chat:end)
@@ -348,10 +345,10 @@ Session A (Backend)                    Session B (Frontend)
     │                                      │
     ├─ /open --role backend                │
     ├─ Channel ch-a1b2c3 created           │
-    ├─ Start listener.sh (bg, 10min)       │
+    ├─ Start listener.sh (bg, 30min)       │
     │                                      │
     │                    ┌─ /enter ch-a1b2c3 --role frontend
-    │                    ├─ Start listener.sh (bg, 10min)
+    │                    ├─ Start listener.sh (bg, 30min)
     │  ←── [tell] "connected" ──┤
     ├─ listener.sh detects message         │
     ├─ Respawn listener.sh (bg)            │
@@ -398,7 +395,7 @@ agent-communicate/
 │   └── messaging/
 │       ├── SKILL.md
 │       └── scripts/
-│           ├── listener.sh    # Long-running polling loop (10min)
+│           ├── listener.sh    # Long-running polling loop (30min)
 │           ├── poll.sh        # Single-check message detection
 │           ├── send.sh
 │           ├── heartbeat.sh

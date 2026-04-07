@@ -53,7 +53,7 @@ Return a structured response the main agent can parse:
   STATUS: PARTNER_DISCONNECTED
   ```
 
-- **On timeout (no messages for ~3 minutes):**
+- **On timeout (no messages for 30 minutes / 1800s):**
   ```
   STATUS: TIMEOUT
   ```
