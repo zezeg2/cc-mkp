@@ -13,14 +13,21 @@ Close the active communication channel and delete all associated data.
    - If not remembered: scan `~/.claude/agent-communicate/channels/` for a channel where this session is host or guest.
    - If still not found: output "No active channel" and stop.
 
-2. Delete the entire channel directory:
+2. Send a close notification to the partner before deleting:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/send.sh" \
+     ~/.claude/agent-communicate/channels/{channel-id} {role} tell "채널을 종료합니다."
+   ```
+
+3. Delete the entire channel directory:
    ```bash
    rm -rf ~/.claude/agent-communicate/channels/{channel-id}
    ```
 
-3. The partner's listener subagent will auto-terminate when it detects the missing directory.
+4. The partner's listener will detect the close notification as a normal message.
+   If the notification wasn't received in time, the listener will detect the missing directory as `CHANNEL_CLOSED`.
 
-4. Output to user:
+5. Output to user:
    ```
    Channel {channel-id} closed.
    ```
