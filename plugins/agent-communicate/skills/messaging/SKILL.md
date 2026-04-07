@@ -23,12 +23,14 @@ Use channel skills to communicate with the partner session. Each skill has diffe
 - **`share`** — Upload a file to the channel's shared storage and notify partner.
 - **`review`** — Send code or design for review, wait for feedback.
 - **`delegate`** — Assign a task to partner, wait for completion report.
+- **`debate`** — Structured discussion with automatic turn-taking and round limit.
+- **`debate:end`** — Conclude debate with summary. Auto-terminates the debate loop.
 
-> **Phase 1 Note:** `chat`, `chat:end`, `share`, `review`, and `delegate` skills are defined in the spec but not yet active. Phase 1 supports `ask` and `tell` only.
+> All channel skills are now active: `ask`, `tell`, `share`, `chat`, `chat:end`, `review`, `delegate`, and `debate`.
 
 ## Sending Messages
 
-### Fire-and-forget (tell, share, chat, chat:end)
+### Fire-and-forget (tell, share, chat, chat:end, debate:end)
 
 Write directly using the send script:
 ```bash
@@ -58,6 +60,103 @@ File limits: single file max 10MB, channel total max 50MB.
 
 Attachments can be included with **any** skill, not just `share`.
 
+## Receiving Shared Files
+
+When a message with `"skill":"share"` is received:
+
+1. Extract `attachments` from the message
+2. For each attachment, read the file from `{channel_path}/shared/files/{file_id}_{filename}`
+3. Use the Read tool to load the file content into context
+4. For images (png, jpg, gif), use the Read tool which supports image viewing
+5. Acknowledge receipt to the partner if appropriate
+
+## Chat Mode (Autonomous Conversation)
+
+To enter chat mode, send a `chat` message. Both agents then exchange messages autonomously without per-message user approval.
+
+### Initiating
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/send.sh" \
+  <channel_path> <sender> chat "Let's discuss the authentication approach"
+```
+
+### During Chat
+- Both sides respond to incoming `chat` messages autonomously
+- No user approval needed per message — the agent formulates and sends responses on its own
+- Continue until one side sends `chat:end`
+
+### Ending
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/send.sh" \
+  <channel_path> <sender> chat:end "Concluded discussion"
+```
+
+Either side can end the chat. On receiving `chat:end`, stop autonomous responding and resume normal operation.
+
+## Review (Code/Design Review)
+
+Send code or design for the partner to review. The partner reviews autonomously and returns feedback.
+
+### Requesting Review
+Send a `review` message with the code/design as content. Optionally attach files.
+Wait for response using foreground polling (timeout: 180s).
+
+### Receiving Review Request
+When a `review` message is received:
+1. Read the content and any attached files
+2. Analyze the code/design autonomously
+3. Provide detailed feedback (strengths, issues, suggestions)
+4. Send response via send.sh with `in_reply_to` set
+
+### No user approval needed — the reviewing agent acts autonomously.
+
+## Delegate (Task Assignment)
+
+Assign a task to the partner agent for autonomous execution.
+
+### Delegating
+Send a `delegate` message describing the task. Wait for completion using foreground polling (timeout: 300s).
+
+### Receiving Delegation
+When a `delegate` message is received:
+1. Read the task description
+2. Execute the task autonomously (write code, run commands, etc.)
+3. Report results via send.sh with `in_reply_to` set
+4. Include what was done, files changed, and any issues encountered
+
+### Key: The receiving agent executes without asking the user for permission. This is the intended behavior — delegation means trust.
+
+## Debate (Structured Discussion)
+
+Two agents discuss a topic with automatic turn-taking and round limit.
+
+### Initiating
+Send a `debate` message. Include the loop count in the first line of content:
+```
+DEBATE_LOOP:3
+Should we use JWT or session-based authentication?
+```
+
+### Debate Flow
+1. Initiator sends `debate` with topic and loop count
+2. Responder presents their position (round 1)
+3. Initiator responds with counterarguments (round 2)
+4. Responder responds (round 3)
+5. After n rounds reached, both sides generate a summary
+6. Auto-terminates — no `chat:end` needed
+
+### Receiving Debate
+When a `debate` message is received:
+1. Extract `DEBATE_LOOP:N` from the first line of content
+2. Read the topic from remaining content
+3. Present your position autonomously
+4. Track round count — after reaching the limit, send a final summary with `debate:end` as the skill
+
+### Round Tracking
+- Each message in the debate increments the round counter
+- When rounds reach the limit, the responding agent sends `debate:end` with a summary
+- On receiving `debate:end`, the other side also generates and outputs a summary
+
 ## Receiving Messages
 
 Message reception is handled by `listener.sh` running via `Bash run_in_background` (timeout: 1800000ms). The script polls for up to 30 minutes and only returns when messages are detected, the channel is closed, or the timeout expires. When a message is received:
@@ -82,6 +181,13 @@ After `listener.sh` returns:
    - For each message, handle by skill:
      - `ask`: Read the question, formulate a response, send via send.sh with `in_reply_to` set
      - `tell`: Absorb information into context, no response needed
+     - `share`: Read the attached file(s) and absorb into context
+     - `chat`: Respond autonomously to continue the conversation. No user approval needed.
+     - `chat:end`: Stop autonomous responding, resume normal operation
+     - `review`: Review the attached code/design autonomously and send feedback with `in_reply_to`
+     - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
+     - `debate`: Extract DEBATE_LOOP:N from content, present your position autonomously, track rounds
+     - `debate:end`: Output the debate summary to the user
    - Start new `listener.sh` via Bash `run_in_background` with updated `last_read_line`
 
 3. On TIMEOUT:

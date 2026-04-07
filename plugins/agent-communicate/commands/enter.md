@@ -67,6 +67,13 @@ When the listener script returns with new messages:
 1. Process each message based on its `skill` field:
    - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
    - `tell`: Absorb the information into context, no response needed
+   - `share`: Read the attached file(s) from `{channel_path}/shared/files/{file_id}_{filename}` and absorb into context
+   - `chat`: Respond autonomously to continue the conversation. No user approval needed.
+   - `chat:end`: Stop autonomous responding, resume normal operation
+   - `review`: Review the attached code/design autonomously and send feedback with `in_reply_to`
+   - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
+   - `debate`: Extract DEBATE_LOOP:N from content, present your position autonomously, track rounds
+   - `debate:end`: Output the debate summary to the user
 2. Update `last_read_line` by adding the number of messages received
 3. Start a new listener via Bash `run_in_background` with `timeout: 1800000` using the updated `last_read_line`
 4. Continue with the user's current task

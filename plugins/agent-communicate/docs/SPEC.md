@@ -51,7 +51,7 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 {
   "id": "msg-001",
   "timestamp": "2026-04-07T10:31:00Z",
-  "skill": "ask | tell | chat | chat:end | share | review | delegate",
+  "skill": "ask | tell | chat | chat:end | share | review | delegate | debate | debate:end",
   "content": "Send me the user API endpoint list",
   "in_reply_to": null,
   "attachments": [
@@ -87,6 +87,8 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 | `share` | No | Upload file to storage and notify |
 | `review` | Yes | Request code/design review → wait for feedback |
 | `delegate` | Yes | Delegate task → wait for completion report |
+| `debate` | Yes (auto) | Structured discussion with round limit |
+| `debate:end` | No | Debate conclusion with summary |
 
 ### Response Timeout
 
@@ -95,6 +97,7 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 | `ask` | 180s |
 | `review` | 180s |
 | `delegate` | 300s |
+| `debate` | Auto (3 rounds default) |
 
 ---
 
