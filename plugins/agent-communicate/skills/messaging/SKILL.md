@@ -159,40 +159,24 @@ When a `debate` message is received:
 
 ## Receiving Messages
 
-Message reception is handled by `listener.sh` running via `Bash run_in_background` (timeout: 1800000ms). The script polls for up to 30 minutes and only returns when messages are detected, the channel is closed, or the timeout expires. When a message is received:
+Message reception is handled by `listener-continuous.sh` running via `Bash run_in_background` (timeout: 1800000ms). Unlike the original listener.sh which terminates on first message, the continuous listener keeps running and outputs message batches to its output file. Check the output file for new `---NEW_MESSAGES---` blocks to process incoming messages.
 
-1. The listener returns the message content to the main agent
-2. The main agent processes the message (respond, execute, etc.)
-3. A new listener is spawned for the next message
+## Message Checking Pattern
 
-## Listener Respawn Pattern
+The continuous listener outputs messages to its output file without terminating. To process messages:
 
-After `listener.sh` returns:
+1. Read the listener's output file (path noted when starting the listener)
+2. Look for new `---NEW_MESSAGES---` blocks since last check
+3. Parse each block:
+   - `LINES_READ: N` — the new last_read_line (for reference only, listener tracks internally)
+   - `DATA:` followed by JSON array of messages
+4. Process messages by skill type
+5. Check for `---STATUS---` blocks:
+   - `CHANNEL_CLOSED` → notify user, listener has exited
+   - `PARTNER_DISCONNECTED` → notify user, listener has exited
+   - `TIMEOUT` → listener has exited after 30 minutes, restart if needed
 
-1. Parse the return status:
-   - `STATUS: MESSAGES` → process messages, respawn listener
-   - `STATUS: CHANNEL_CLOSED` → notify user, stop
-   - `STATUS: PARTNER_DISCONNECTED` → notify user, offer to close
-   - `STATUS: TIMEOUT` → respawn listener (keep waiting)
-
-2. On MESSAGES status:
-   - Extract `LINES_READ` value for the next listener's `last_read_line`
-   - Parse `DATA` as JSON array of messages
-   - For each message, handle by skill:
-     - `ask`: Read the question, formulate a response, send via send.sh with `in_reply_to` set
-     - `tell`: Absorb information into context, no response needed
-     - `share`: Read the attached file(s) and absorb into context
-     - `chat`: Respond autonomously to continue the conversation. No user approval needed.
-     - `chat:end`: Stop autonomous responding, resume normal operation
-     - `review`: Review the attached code/design autonomously and send feedback with `in_reply_to`
-     - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
-     - `debate`: Extract DEBATE_LOOP:N from content, present your position autonomously, track rounds
-     - `debate:end`: Output the debate summary to the user
-   - Start new `listener.sh` via Bash `run_in_background` with updated `last_read_line`
-
-3. On TIMEOUT:
-   - Start new `listener.sh` via Bash `run_in_background` with the same `last_read_line`
-   - The channel is still active, just no new messages
+No respawn needed unless the listener exits (status change or timeout).
 
 ## Scripts Reference
 
@@ -202,4 +186,6 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`poll.sh`** — Check for new messages since last read line
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
-- **`listener.sh`** — Long-running polling loop (up to 30 min) with heartbeat management; run via `Bash run_in_background` with `timeout: 1800000`
+- **`listener.sh`** — Long-running polling loop (up to 30 min) with heartbeat management; exits on first message (kept for backward compatibility)
+- **`listener-continuous.sh`** — Continuous long-running listener that outputs message batches without terminating; run via `Bash run_in_background` with `timeout: 1800000`
+- **`check-messages.sh`** — Read new message batches from a continuous listener's output file since a given line offset

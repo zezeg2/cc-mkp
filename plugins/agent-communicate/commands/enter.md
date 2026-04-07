@@ -35,11 +35,12 @@ Join an existing communication channel opened by another session.
    date +%s > ~/.claude/agent-communicate/channels/{channel-id}/heartbeat/guest
    ```
 
-5. Start the listener via Bash `run_in_background` with `timeout: 1800000`:
+5. Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener.sh" \
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
      ~/.claude/agent-communicate/channels/{channel-id} host guest 0
    ```
+   Note the output file path for checking messages later.
 
 6. Send connection notification to host:
    ```bash
@@ -62,15 +63,15 @@ Join an existing communication channel opened by another session.
 
 ## Message Reception
 
-When the listener script returns with new messages:
+The continuous listener runs in the background for the entire session. To check for new messages:
 
-0. (All skills) Display received/sent messages to the user:
-   - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
-   - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
-   - If attachments: `[파일] {filename}`
-   - If in_reply_to: `↩ {in_reply_to}`
-
-1. Process each message based on its `skill` field:
+1. Read the listener's output file to check for new `---NEW_MESSAGES---` blocks
+2. For each new block, process messages based on the `skill` field:
+   0. (All skills) Display received/sent messages to the user:
+      - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
+      - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
+      - If attachments: `[파일] {filename}`
+      - If in_reply_to: `↩ {in_reply_to}`
    - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
    - `tell`: Absorb the information into context, no response needed
    - `share`: Read the attached file(s) from `{channel_path}/shared/files/{file_id}_{filename}` and absorb into context
@@ -80,6 +81,5 @@ When the listener script returns with new messages:
    - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
    - `debate`: Extract DEBATE_LOOP:N from content, present your position autonomously, track rounds
    - `debate:end`: Output the debate summary to the user
-2. Update `last_read_line` by adding the number of messages received
-3. Start a new listener via Bash `run_in_background` with `timeout: 1800000` using the updated `last_read_line`
-4. Continue with the user's current task
+3. Check for `---STATUS---` blocks (CHANNEL_CLOSED, PARTNER_DISCONNECTED)
+4. No need to respawn — the listener continues running

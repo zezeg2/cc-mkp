@@ -32,7 +32,7 @@ assert_eq() {
 }
 
 assert_contains() {
-  if echo "$1" | grep -q "$2"; then
+  if echo "$1" | grep -qFe "$2"; then
     PASS=$((PASS+1))
   else
     FAIL=$((FAIL+1))
