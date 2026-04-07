@@ -250,7 +250,5 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`poll.sh`** — Check for new messages since last read line
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
-- **`listener.sh`** — Long-running polling loop (up to 30 min) with heartbeat management; exits on first message (kept for backward compatibility)
 - **`listener-continuous.sh`** — Continuous long-running listener that outputs message batches without terminating; writes to notify file on each message; run via `Bash run_in_background` with `timeout: 1800000`
 - **`notify-watcher.sh`** — Lightweight watcher that polls a notify file and exits when triggered; outputs new listener content since last processed line; respawn after each notification
-- **`check-messages.sh`** — Read new message batches from a continuous listener's output file since a given line offset

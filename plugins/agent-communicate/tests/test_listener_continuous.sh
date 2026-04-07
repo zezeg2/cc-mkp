@@ -72,37 +72,5 @@ kill $LISTENER_PID 2>/dev/null
 wait $LISTENER_PID 2>/dev/null
 teardown_test_channel
 
-echo "--- check-messages: reads new output ---"
-setup_test_channel
-# Create a fake listener output
-cat > "$TEST_TMPDIR/fake-output.txt" << 'FAKE'
----NEW_MESSAGES---
-LINES_READ: 1
-DATA:
-[{"id":"msg-1","skill":"tell","content":"hello"}]
----END_MESSAGES---
----NEW_MESSAGES---
-LINES_READ: 2
-DATA:
-[{"id":"msg-2","skill":"tell","content":"world"}]
----END_MESSAGES---
-FAKE
-
-# Read all from beginning
-RESULT=$(bash "$SCRIPTS/check-messages.sh" "$TEST_TMPDIR/fake-output.txt" 0)
-assert_contains "$RESULT" "hello"
-assert_contains "$RESULT" "world"
-assert_contains "$RESULT" "PROCESSED_THROUGH: 10"
-
-# Read from line 5 (skip first batch)
-RESULT=$(bash "$SCRIPTS/check-messages.sh" "$TEST_TMPDIR/fake-output.txt" 5)
-assert_contains "$RESULT" "world"
-assert_contains "$RESULT" "PROCESSED_THROUGH: 10"
-
-# Read when nothing new
-RESULT=$(bash "$SCRIPTS/check-messages.sh" "$TEST_TMPDIR/fake-output.txt" 10)
-assert_contains "$RESULT" "NO_NEW"
-
-teardown_test_channel
 
 print_results

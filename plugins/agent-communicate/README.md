@@ -151,7 +151,7 @@ claude --plugin-dir /path/to/agent-communicate
 
 - **파일 기반 통신**: 외부 서버/인프라 불필요
 - **Continuous listener + notification watcher**: 메시지를 놓치지 않는 gap-free 폴링
-  - listener.sh는 연속 실행, 변화 감지 시에만 알림
+  - listener-continuous.sh는 연속 실행, 변화 감지 시에만 알림
   - manifest.jsonl의 실시간 변화를 감시하는 notification watcher
   - 자율적 상호작용(debate, delegate) 중 메시지 손실 방지
 - **heartbeat**: 30초마다 갱신, 300초 미갱신 시 연결 끊김 판정
@@ -204,7 +204,7 @@ v1.0.0  "프로덕션으로 된다"    → 계획 중
 heartbeat 만료 (300초) 가능성. 에이전트가 메시지 처리에 오래 걸리면 heartbeat 갱신이 지연될 수 있습니다. 새 채널을 열어 재연결하세요 — 각 세션의 컨텍스트는 유지됩니다.
 
 ### 메시지가 수신되지 않을 때
-listener.sh가 실행 중인지 확인하세요. `/agent-communicate:status`로 채널 상태를 확인할 수 있습니다.
+listener-continuous.sh가 실행 중인지 확인하세요. `/agent-communicate:status`로 채널 상태를 확인할 수 있습니다.
 
 ### 상대 세션이 응답하지 않을 때
 ask/review/delegate는 타임아웃이 있습니다 (180~300초). 타임아웃 후 "응답 없음"이 반환됩니다.

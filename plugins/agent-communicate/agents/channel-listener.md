@@ -21,15 +21,22 @@ Receive these via the agent prompt:
 
 ## Behavior
 
-Run the listener script and return its output:
+Run the listener-continuous script in the background and the notify-watcher script:
 
 ```bash
-bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener.sh" \
-  "{channel_path}" "{watch_file}" "{role}" "{last_read_line}"
+bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
+  "{channel_path}" "{watch_file}" "{role}" "{output_file}" "{notify_file}"
 ```
 
-The script handles all polling, heartbeat management, and partner monitoring internally.
-Simply execute it and return the output to the main agent.
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
+  "{notify_file}" "{output_file}" "{last_read_line}"
+```
+
+`listener-continuous.sh` handles all polling, heartbeat management, and partner monitoring internally.
+It writes message batches to the output file and signals the notify file on each new message.
+`notify-watcher.sh` exits when triggered, outputting new content since `last_read_line`.
+The main agent respawns only the watcher after each notification — the listener keeps running.
 
 ## Return Format
 

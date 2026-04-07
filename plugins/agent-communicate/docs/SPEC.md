@@ -142,61 +142,70 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 
 ### Architecture
 
-Polling is handled by a dedicated bash script (`listener.sh`) running via
-`Bash run_in_background` with an extended timeout (1800s). This avoids the
-subagent respawn cycle that occurs when bash commands hit the default 120s
-timeout inside a subagent.
+Polling is handled by two coordinated bash scripts: `listener-continuous.sh`
+runs continuously via `Bash run_in_background` with an extended timeout
+(1800000ms), and `notify-watcher.sh` is a lightweight process that exits when
+triggered. This gap-free pattern avoids message loss that occurs with the
+terminate-and-respawn approach.
 
-### Passive Reception (listener.sh)
+### Passive Reception (listener-continuous.sh + notify-watcher.sh)
 
 ```
 Bash run_in_background (timeout: 1800000ms)
-  └─ listener.sh (self-contained polling loop)
+  └─ listener-continuous.sh (continuous polling loop — never terminates mid-session)
        ├─ Poll partner's message file (3s interval)
        ├─ Update heartbeat (30s interval)
        ├─ On new message detected:
-       │    ├─ Output structured status to stdout
-       │    └─ exit 0
+       │    ├─ Write message batch to output file
+       │    └─ Write trigger to notify file (watcher detects this)
        ├─ If channel directory missing:
-       │    ├─ Output "STATUS: CHANNEL_CLOSED"
+       │    ├─ Write "STATUS: CHANNEL_CLOSED" to output file
        │    └─ exit 0
        └─ On 30-minute timeout (no messages):
-            ├─ Output "STATUS: TIMEOUT"
+            ├─ Write "STATUS: TIMEOUT" to output file
             └─ exit 0
 
+Bash run_in_background (lightweight)
+  └─ notify-watcher.sh (polls notify file, exits when triggered)
+       ├─ Detect trigger written by listener-continuous.sh
+       ├─ Output new content from listener's output file since last processed line
+       └─ exit 0 (background task completion fires notification to main agent)
+
 Main agent:
-  ← Notification received (background task completed)
-  ├─ Parse STATUS from output
-  ├─ MESSAGES → process messages, respawn listener.sh
-  ├─ CHANNEL_CLOSED → notify user, stop
-  ├─ TIMEOUT → silently respawn listener.sh
+  ← Notification received (notify-watcher.sh background task completed)
+  ├─ Parse ---NEW_MESSAGES--- blocks from watcher output
+  ├─ MESSAGES → process messages, respawn notify-watcher.sh only
+  ├─ CHANNEL_CLOSED → notify user, stop (listener has exited)
+  ├─ TIMEOUT → listener has exited, stop or restart
   └─ PARTNER_DISCONNECTED → notify user, offer to close
 ```
 
-- Listener uses **detect messages → terminate → respawn** pattern
-- Multi-message: listener returns all unread messages up to that point
-- Key difference from subagent approach: bash script handles the entire
-  polling loop internally, avoiding the 120s bash timeout issue
+- listener-continuous.sh runs for the full session — never respawned mid-session
+- Only notify-watcher.sh is respawned after each notification (lightweight)
+- Gap-free: no message loss between watcher respawns since listener runs continuously
 
-### listener.sh Output Format
+### listener-continuous.sh Output Format (written to output file)
 
 ```
-STATUS: MESSAGES
+---NEW_MESSAGES---
 LINES_READ: 3
 DATA:
 [{...}, {...}]
 ```
 
 ```
-STATUS: CHANNEL_CLOSED
+---STATUS---
+CHANNEL_CLOSED
 ```
 
 ```
-STATUS: TIMEOUT
+---STATUS---
+TIMEOUT
 ```
 
 ```
-STATUS: PARTNER_DISCONNECTED
+---STATUS---
+PARTNER_DISCONNECTED
 ```
 
 ### Active Waiting (ask, review, delegate)
@@ -204,11 +213,11 @@ STATUS: PARTNER_DISCONNECTED
 ```
 Main agent (foreground):
   ├─ Send message via send.sh
-  ├─ Start listener.sh in foreground (blocking)
-  │    └─ listener.sh polls and returns when any message arrives
+  ├─ Poll via notify-watcher.sh (foreground, blocking)
+  │    └─ notify-watcher.sh exits when listener-continuous.sh detects a message
   ├─ Check if response has matching in_reply_to
   │    ├─ Yes → use the response, done
-  │    └─ No → process other messages, restart listener.sh
+  │    └─ No → process other messages, restart notify-watcher.sh
   └─ On timeout → "no response (timeout)"
 ```
 
@@ -234,7 +243,8 @@ Actions:
   2. Generate channel ID, create directory structure
   3. Write meta.json (status: "open")
   4. Initialize manifest.jsonl (empty file)
-  5. Start listener.sh via Bash run_in_background (timeout: 1800000ms)
+  5. Start listener-continuous.sh via Bash run_in_background (timeout: 1800000ms)
+  6. Start notify-watcher.sh via Bash run_in_background
 Output:
   "Channel ch-a1b2c3 opened. Run /enter ch-a1b2c3 in the other session"
 ```
@@ -248,8 +258,9 @@ Args:
 Actions:
   1. Verify channel exists & status is "open"
   2. Write guest info to meta.json, set status: "connected"
-  3. Start listener.sh via Bash run_in_background (timeout: 1800000ms)
-  4. Notify host of connection (tell)
+  3. Start listener-continuous.sh via Bash run_in_background (timeout: 1800000ms)
+  4. Start notify-watcher.sh via Bash run_in_background
+  5. Notify host of connection (tell)
 Output:
   "Joined channel ch-a1b2c3. Partner: backend"
 ```
@@ -327,13 +338,22 @@ Chain state stored at `{channel}/chains/{id}.json`.
 
 ## 9. Script Interfaces
 
-### listener.sh
+### listener-continuous.sh
 ```bash
-# Long-running polling loop with heartbeat management
-# Args: channel_path, watch_file(host|guest), role(host|guest), last_read_line
-# Runs for up to 30 minutes, exits on: message detected, channel closed, or timeout
-# Output: Structured status (STATUS/LINES_READ/DATA lines)
-./listener.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest host 0
+# Continuous long-running polling loop with heartbeat management
+# Args: channel_path, watch_file(host|guest), role(host|guest), output_file, notify_file
+# Runs for up to 30 minutes; never terminates mid-session on message detection
+# Writes message batches to output_file and triggers notify_file on each new message
+./listener-continuous.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest host /tmp/listener-out.txt /tmp/listener-notify
+```
+
+### notify-watcher.sh
+```bash
+# Lightweight watcher that exits when notified by listener-continuous.sh
+# Args: notify_file, output_file, last_processed_line
+# Outputs new content from output_file since last_processed_line
+# Respawn after each notification; listener-continuous.sh keeps running
+./notify-watcher.sh /tmp/listener-notify /tmp/listener-out.txt 0
 ```
 
 ### poll.sh
@@ -385,7 +405,7 @@ Chain state stored at `{channel}/chains/{id}.json`.
 | Enter non-existent channel | "Channel not found" |
 | Enter already connected channel | "Channel already connected" |
 | Heartbeat expired | Auto-delete channel |
-| Polling finds missing directory | "Channel closed" notification, listener.sh terminates |
+| Polling finds missing directory | "Channel closed" notification, listener-continuous.sh terminates |
 | Shared file exceeds size limit | "File size limit exceeded (max 10MB)" |
 | Channel storage exceeds limit | "Channel storage limit exceeded (max 50MB)" |
 | Shared file read failure | Skip file, show warning |
@@ -402,31 +422,33 @@ Session A (Backend)                    Session B (Frontend)
     │                                      │
     ├─ /open --role backend                │
     ├─ Channel ch-a1b2c3 created           │
-    ├─ Start listener.sh (bg, 30min)       │
+    ├─ Start listener-continuous.sh (bg)   │
+    ├─ Start notify-watcher.sh (bg)        │
     │                                      │
     │                    ┌─ /enter ch-a1b2c3 --role frontend
-    │                    ├─ Start listener.sh (bg, 30min)
+    │                    ├─ Start listener-continuous.sh (bg)
+    │                    ├─ Start notify-watcher.sh (bg)
     │  ←── [tell] "connected" ──┤
-    ├─ listener.sh detects message         │
-    ├─ Respawn listener.sh (bg)            │
+    ├─ notify-watcher.sh notified          │
+    ├─ Respawn notify-watcher.sh (bg)      │
     │                                      │
     │                    ├─ [ask] "Send me user API spec"
     │                    ├─ sender subagent (fg, polling)
-    ├─ Listener notified │                 │
+    ├─ Watcher notified  │                 │
     ├─ Copy user.ts to shared/             │
     ├─ [tell+attachment] response          │
-    ├─ Respawn listener (bg) │             │
+    ├─ Respawn watcher (bg)  │             │
     │                    ├─ sender detects response
     │                    ├─ Read file from shared/
     │                    └─ Continue work
     │                                      │
     ├─ [chat] "Let's discuss auth"         │
-    │                    ├─ Listener notified
+    │                    ├─ Watcher notified
     │  ←── [chat] "JWT vs session?" ────── ├─
     ├─ [chat] "Let's go with JWT"          │
     │  ←── [chat] "Token expiry?" ──────── ├─
     ├─ [chat:end]                          │
-    │                    ├─ Listener notified
+    │                    ├─ Watcher notified
     │                                      │
     ├─ /close                              │
     ├─ Channel deleted                     │
@@ -447,12 +469,13 @@ agent-communicate/
 │   ├── close.md
 │   └── status.md
 ├── agents/
-│   └── channel-listener.md    # Invokes listener.sh, handles return status
+│   └── channel-listener.md    # Invokes listener-continuous.sh + notify-watcher.sh, handles return status
 ├── skills/
 │   └── messaging/
 │       ├── SKILL.md
 │       └── scripts/
-│           ├── listener.sh    # Long-running polling loop (30min)
+│           ├── listener-continuous.sh  # Continuous long-running polling loop (30min)
+│           ├── notify-watcher.sh       # Lightweight watcher, exits on notification
 │           ├── poll.sh        # Single-check message detection
 │           ├── send.sh
 │           ├── heartbeat.sh

@@ -17,7 +17,7 @@ v1.0.0  "팀으로 된다"
 
 - File-based 1:1 channel communication
 - Basic skills: ask, tell
-- listener.sh with 30-minute polling
+- listener-continuous.sh with 30-minute continuous polling
 - Heartbeat-based connection management
 - Shell script infrastructure (send, poll, heartbeat, cleanup)
 - 85 test assertions across 10 test files
@@ -51,7 +51,7 @@ Agents can communicate, but autonomous multi-turn interactions (debate, review c
 - Enables conversation continuity across session boundaries
 
 #### 3. Continuous listener + notification watcher (gap-free messaging)
-- listener.sh runs continuously without gaps between polls
+- listener-continuous.sh runs continuously without gaps between polls
 - notification watcher monitors manifest.jsonl changes in real-time
 - Guarantees no message loss during autonomous interactions
 
