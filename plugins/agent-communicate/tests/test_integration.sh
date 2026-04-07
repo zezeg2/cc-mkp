@@ -48,7 +48,7 @@ echo "--- 6. Guest polls host.jsonl ---"
 assert_contains "$RESULT" "What API framework?"
 
 # 7. Guest replies with in_reply_to
-bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" guest tell "Express.js" "$ASK_ID" > /dev/null
+bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" guest tell "Express.js" --reply-to "$ASK_ID" > /dev/null
 echo "--- 7. Guest replied ---"
 
 # 8. Host polls, receives reply

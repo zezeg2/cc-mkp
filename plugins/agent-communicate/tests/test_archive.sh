@@ -40,7 +40,7 @@ teardown_test_channel
 echo "--- archive: includes shared_files manifest ---"
 setup_test_channel
 echo "test content" > "$TEST_TMPDIR/doc.txt"
-bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host share "doc" "" "$TEST_TMPDIR/doc.txt" > /dev/null
+bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host share "doc" --attach "$TEST_TMPDIR/doc.txt" > /dev/null
 ARCHIVE_ROOT="$TEST_TMPDIR/archives"
 bash "$SCRIPTS/archive.sh" "$CHANNEL_PATH" "$ARCHIVE_ROOT" > /dev/null
 META=$(cat "$ARCHIVE_ROOT/ch-test01/meta.json")

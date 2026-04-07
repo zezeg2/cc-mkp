@@ -31,7 +31,7 @@ TIMEOUT=300  # 5 minutes per round
 
 # Send initial debate message
 INIT_MSG_ID=$(bash "$SCRIPT_DIR/send.sh" "$CHANNEL_PATH" "$SENDER" debate "DEBATE_LOOP:${MAX_ROUNDS}
-${TOPIC}")
+${TOPIC}" --auto --ttl $((MAX_ROUNDS * 2)))
 echo "DEBATE_STARTED: ${INIT_MSG_ID}"
 echo "TOPIC: ${TOPIC}"
 echo "MAX_ROUNDS: ${MAX_ROUNDS}"
@@ -74,7 +74,7 @@ while [ $CURRENT_ROUND -le $MAX_ROUNDS ]; do
 done
 
 # Debate complete — send debate:end
-bash "$SCRIPT_DIR/send.sh" "$CHANNEL_PATH" "$SENDER" "debate:end" "Debate complete after ${MAX_ROUNDS} rounds on: ${TOPIC}" > /dev/null
+bash "$SCRIPT_DIR/send.sh" "$CHANNEL_PATH" "$SENDER" "debate:end" "Debate complete after ${MAX_ROUNDS} rounds on: ${TOPIC}" --auto > /dev/null
 echo "---DEBATE_COMPLETE---"
 echo "ROUNDS: ${MAX_ROUNDS}"
 echo "TOPIC: ${TOPIC}"

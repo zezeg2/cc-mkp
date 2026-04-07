@@ -24,7 +24,7 @@ teardown_test_channel
 
 echo "--- send: in_reply_to is set when provided ---"
 setup_test_channel
-bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host tell "reply" "msg-original" > /dev/null
+bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host tell "reply" --reply-to msg-original > /dev/null
 assert_contains "$(cat "$CHANNEL_PATH/host.jsonl")" '"in_reply_to":"msg-original"'
 teardown_test_channel
 

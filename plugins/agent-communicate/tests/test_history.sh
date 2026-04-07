@@ -33,7 +33,7 @@ teardown_test_channel
 echo "--- history: shows attachments ---"
 setup_test_channel
 echo "test" > "$TEST_TMPDIR/test.txt"
-bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host share "shared file" "" "$TEST_TMPDIR/test.txt" > /dev/null
+bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host share "shared file" --attach "$TEST_TMPDIR/test.txt" > /dev/null
 RESULT=$(bash "$SCRIPTS/history.sh" "$CHANNEL_PATH")
 assert_contains "$RESULT" "[파일]"
 assert_contains "$RESULT" "test.txt"
@@ -42,7 +42,7 @@ teardown_test_channel
 echo "--- history: shows in_reply_to ---"
 setup_test_channel
 MSG_ID=$(bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host ask "question?")
-bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" guest tell "answer" "$MSG_ID" > /dev/null
+bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" guest tell "answer" --reply-to "$MSG_ID" > /dev/null
 RESULT=$(bash "$SCRIPTS/history.sh" "$CHANNEL_PATH")
 assert_contains "$RESULT" "↩"
 assert_contains "$RESULT" "$MSG_ID"
