@@ -5,7 +5,7 @@
 # runs continuously and outputs message batches to stdout.
 # The output file can be read while the script is running.
 #
-# Usage: listener-continuous.sh <channel_path> <watch_file: host|guest> <role: host|guest> <last_read_line>
+# Usage: listener-continuous.sh <channel_path> <watch_file: host|guest> <role: host|guest> <last_read_line> <notify_file>
 #
 # Output format: Each message batch is a block:
 #   ---NEW_MESSAGES---
@@ -30,6 +30,7 @@ CHANNEL_PATH="$1"
 WATCH_FILE="$2"
 ROLE="$3"
 LAST_READ_LINE="${4:-0}"
+NOTIFY_FILE="${5:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MAX_SECONDS=1800   # 30 minutes
@@ -43,6 +44,10 @@ if [ ! -d "$CHANNEL_PATH" ]; then
   echo "---STATUS---"
   echo "CHANNEL_CLOSED"
   echo "---END_STATUS---"
+  # Signal the notification watcher
+  if [ -n "$NOTIFY_FILE" ]; then
+    echo "NEW" > "$NOTIFY_FILE"
+  fi
   exit 0
 fi
 
@@ -55,6 +60,10 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
     echo "---STATUS---"
     echo "CHANNEL_CLOSED"
     echo "---END_STATUS---"
+    # Signal the notification watcher
+    if [ -n "$NOTIFY_FILE" ]; then
+      echo "NEW" > "$NOTIFY_FILE"
+    fi
     exit 0
   fi
 
@@ -65,6 +74,10 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
     echo "---STATUS---"
     echo "CHANNEL_CLOSED"
     echo "---END_STATUS---"
+    # Signal the notification watcher
+    if [ -n "$NOTIFY_FILE" ]; then
+      echo "NEW" > "$NOTIFY_FILE"
+    fi
     exit 0
   fi
 
@@ -77,6 +90,10 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
     echo "DATA:"
     echo "$RESULT"
     echo "---END_MESSAGES---"
+    # Signal the notification watcher
+    if [ -n "$NOTIFY_FILE" ]; then
+      echo "NEW" > "$NOTIFY_FILE"
+    fi
     # DON'T EXIT — continue polling
   fi
 
@@ -98,6 +115,10 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
         echo "---STATUS---"
         echo "PARTNER_DISCONNECTED"
         echo "---END_STATUS---"
+        # Signal the notification watcher
+        if [ -n "$NOTIFY_FILE" ]; then
+          echo "NEW" > "$NOTIFY_FILE"
+        fi
         exit 0
       fi
     fi
@@ -110,4 +131,8 @@ done
 echo "---STATUS---"
 echo "TIMEOUT"
 echo "---END_STATUS---"
+# Signal the notification watcher
+if [ -n "$NOTIFY_FILE" ]; then
+  echo "NEW" > "$NOTIFY_FILE"
+fi
 exit 0

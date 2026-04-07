@@ -58,12 +58,24 @@ Open a new communication channel for another Claude Code session to connect to.
    date +%s > ~/.claude/agent-communicate/channels/{channel-id}/heartbeat/host
    ```
 
-7. Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
+7. Start the continuous listener and notification watcher:
+
+   First, set up file paths:
+   - `notify_file`: `/tmp/agent-comm-notify-{channel-id}`
+   - `output_file`: The output file path from the background task
+
+   Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
-     ~/.claude/agent-communicate/channels/{channel-id} guest host 0
+     ~/.claude/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}
    ```
-   Note the output file path for checking messages later.
+   Note the output file path.
+
+   Then start the notification watcher via Bash `run_in_background`:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
+     /tmp/agent-comm-notify-{channel-id} {listener-output-file} 0
+   ```
 
 8. **Remember session context** for use with future commands:
    - `channel_id`: the generated channel ID
@@ -81,10 +93,10 @@ Open a new communication channel for another Claude Code session to connect to.
 
 ## Message Reception
 
-The continuous listener runs in the background for the entire session. To check for new messages:
+When the notification watcher completes (background task notification):
 
-1. Read the listener's output file to check for new `---NEW_MESSAGES---` blocks
-2. For each new block, process messages based on the `skill` field:
+1. Read the watcher's output to get new message blocks from the listener
+2. Process each `---NEW_MESSAGES---` block:
    0. (All skills) Display received/sent messages to the user:
       - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
       - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
@@ -93,11 +105,16 @@ The continuous listener runs in the background for the entire session. To check 
    - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
    - `tell`: Absorb the information into context, no response needed
    - `share`: Read the attached file(s) from `{channel_path}/shared/files/{file_id}_{filename}` and absorb into context
-   - `chat`: Respond autonomously to continue the conversation. No user approval needed.
+   - `chat`: Respond autonomously to continue the conversation
    - `chat:end`: Stop autonomous responding, resume normal operation
    - `review`: Review the attached code/design autonomously and send feedback with `in_reply_to`
    - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
-   - `debate`: Extract DEBATE_LOOP:N from content, present your position autonomously, track rounds
+   - `debate`: Extract DEBATE_LOOP:N, present your position autonomously, track rounds
    - `debate:end`: Output the debate summary to the user
-3. Check for `---STATUS---` blocks (CHANNEL_CLOSED, PARTNER_DISCONNECTED)
-4. No need to respawn — the listener continues running
+3. Check for `---STATUS---` blocks (CHANNEL_CLOSED, PARTNER_DISCONNECTED, TIMEOUT)
+4. Extract `PROCESSED_THROUGH: N` from watcher output
+5. Respawn the notification watcher only (the continuous listener keeps running):
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
+     /tmp/agent-comm-notify-{channel-id} {listener-output-file} {PROCESSED_THROUGH value}
+   ```

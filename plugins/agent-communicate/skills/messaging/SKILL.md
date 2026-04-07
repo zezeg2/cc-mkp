@@ -159,24 +159,32 @@ When a `debate` message is received:
 
 ## Receiving Messages
 
-Message reception is handled by `listener-continuous.sh` running via `Bash run_in_background` (timeout: 1800000ms). Unlike the original listener.sh which terminates on first message, the continuous listener keeps running and outputs message batches to its output file. Check the output file for new `---NEW_MESSAGES---` blocks to process incoming messages.
+Message reception uses a two-process pattern: `listener-continuous.sh` runs in the background continuously (never terminates until channel ends), and `notify-watcher.sh` is a lightweight process that exits when notified. The watcher's exit triggers Claude Code's background task completion notification, delivering messages to the main agent without polling gaps.
 
-## Message Checking Pattern
+Start both via `Bash run_in_background`:
+1. `listener-continuous.sh` with `timeout: 1800000` — long-running, polls every 3s, writes notify signal on new messages
+2. `notify-watcher.sh` — polls notification file every 1s, exits when triggered, outputs new listener content
 
-The continuous listener outputs messages to its output file without terminating. To process messages:
+## Notification Watcher Pattern
 
-1. Read the listener's output file (path noted when starting the listener)
-2. Look for new `---NEW_MESSAGES---` blocks since last check
-3. Parse each block:
-   - `LINES_READ: N` — the new last_read_line (for reference only, listener tracks internally)
+When the notification watcher completes (background task notification fires):
+
+1. Read the watcher's output — it contains new lines from the listener's output file
+2. Parse `---NEW_MESSAGES---` blocks:
+   - `LINES_READ: N` — the new last_read_line (tracked by listener internally)
    - `DATA:` followed by JSON array of messages
-4. Process messages by skill type
-5. Check for `---STATUS---` blocks:
+3. Process messages by skill type
+4. Check for `---STATUS---` blocks:
    - `CHANNEL_CLOSED` → notify user, listener has exited
    - `PARTNER_DISCONNECTED` → notify user, listener has exited
-   - `TIMEOUT` → listener has exited after 30 minutes, restart if needed
+   - `TIMEOUT` → listener has exited after 30 minutes
+5. Extract `PROCESSED_THROUGH: N` from watcher output
+6. Respawn only the watcher (listener keeps running — no gaps):
+   ```bash
+   bash notify-watcher.sh <notify_file> <output_file> <PROCESSED_THROUGH value>
+   ```
 
-No respawn needed unless the listener exits (status change or timeout).
+The listener is never respawned mid-session — only the lightweight watcher is recycled after each notification.
 
 ## Scripts Reference
 
@@ -187,5 +195,6 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
 - **`listener.sh`** — Long-running polling loop (up to 30 min) with heartbeat management; exits on first message (kept for backward compatibility)
-- **`listener-continuous.sh`** — Continuous long-running listener that outputs message batches without terminating; run via `Bash run_in_background` with `timeout: 1800000`
+- **`listener-continuous.sh`** — Continuous long-running listener that outputs message batches without terminating; writes to notify file on each message; run via `Bash run_in_background` with `timeout: 1800000`
+- **`notify-watcher.sh`** — Lightweight watcher that polls a notify file and exits when triggered; outputs new listener content since last processed line; respawn after each notification
 - **`check-messages.sh`** — Read new message batches from a continuous listener's output file since a given line offset
