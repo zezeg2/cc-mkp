@@ -1,0 +1,86 @@
+#!/bin/bash
+# send.sh — Send a message through a channel
+#
+# Usage: send.sh <channel_path> <sender: host|guest> <skill> <content> [in_reply_to] [attachment_paths...]
+#
+# Examples:
+#   ./send.sh <path> host ask "Send me the API spec"
+#   ./send.sh <path> guest tell "Done" msg-001
+#   ./send.sh <path> host share "Type definition" "" ./src/types/user.ts
+
+set -euo pipefail
+
+CHANNEL_PATH="$1"
+SENDER="$2"       # "host" or "guest"
+SKILL="$3"
+CONTENT="$4"
+IN_REPLY_TO="${5:-}"
+shift 5 2>/dev/null || shift $#
+
+# Remaining args are attachment file paths
+ATTACHMENT_PATHS=("$@")
+
+# Check channel exists
+if [ ! -d "$CHANNEL_PATH" ]; then
+  echo "ERROR: Channel not found"
+  exit 1
+fi
+
+# Generate message ID
+MSG_ID="msg-$(date +%s)-$(head -c 4 /dev/urandom | xxd -p)"
+TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+# Process attachments
+ATTACHMENTS_JSON="[]"
+if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
+  ATTACHMENTS_JSON="["
+  FIRST=true
+  for filepath in "${ATTACHMENT_PATHS[@]}"; do
+    if [ ! -f "$filepath" ]; then
+      echo "WARNING: File not found: $filepath"
+      continue
+    fi
+
+    # Check file size (10MB limit)
+    FILE_SIZE=$(stat -f%z "$filepath" 2>/dev/null || stat -c%s "$filepath" 2>/dev/null)
+    if [ "$FILE_SIZE" -gt 10485760 ]; then
+      echo "ERROR: File exceeds 10MB limit: $filepath"
+      exit 1
+    fi
+
+    FILENAME=$(basename "$filepath")
+    FILE_ID="f-$(date +%s)-$(head -c 4 /dev/urandom | xxd -p)"
+    MIME=$(file --mime-type -b "$filepath")
+
+    # Copy to shared storage
+    cp "$filepath" "${CHANNEL_PATH}/shared/files/${FILE_ID}_${FILENAME}"
+
+    # Append to manifest
+    echo "{\"id\":\"${FILE_ID}\",\"filename\":\"${FILENAME}\",\"from\":\"${SENDER}\",\"timestamp\":\"${TIMESTAMP}\",\"mime\":\"${MIME}\",\"size\":${FILE_SIZE}}" \
+      >> "${CHANNEL_PATH}/shared/manifest.jsonl"
+
+    if [ "$FIRST" = true ]; then
+      FIRST=false
+    else
+      ATTACHMENTS_JSON+=","
+    fi
+    ATTACHMENTS_JSON+="{\"file_id\":\"${FILE_ID}\",\"filename\":\"${FILENAME}\"}"
+  done
+  ATTACHMENTS_JSON+="]"
+fi
+
+# Build in_reply_to field
+REPLY_FIELD="null"
+if [ -n "$IN_REPLY_TO" ]; then
+  REPLY_FIELD="\"${IN_REPLY_TO}\""
+fi
+
+# Escape content for JSON
+ESCAPED_CONTENT=$(echo "$CONTENT" | python3 -c "import sys,json; print(json.dumps(sys.stdin.read().strip()))")
+
+# Build and append message
+MESSAGE="{\"id\":\"${MSG_ID}\",\"timestamp\":\"${TIMESTAMP}\",\"skill\":\"${SKILL}\",\"content\":${ESCAPED_CONTENT},\"in_reply_to\":${REPLY_FIELD},\"attachments\":${ATTACHMENTS_JSON}}"
+
+echo "$MESSAGE" >> "${CHANNEL_PATH}/${SENDER}.jsonl"
+
+echo "$MSG_ID"

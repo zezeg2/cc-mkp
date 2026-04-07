@@ -1,0 +1,352 @@
+# Agent Communicate Plugin — Spec v3
+
+## 1. Overview
+
+File-based 1:1 communication plugin between independent Claude Code sessions. Messages are detected via subagent polling. Channels function as pure transmission pipes — all data is deleted upon channel closure.
+
+---
+
+## 2. Channel Directory Structure
+
+```
+~/.claude/agent-communicate/
+└── channels/
+    └── {channel-id}/
+        ├── meta.json              # Channel metadata
+        ├── host.jsonl             # host → guest messages
+        ├── guest.jsonl            # guest → host messages
+        ├── heartbeat/
+        │   ├── host               # timestamp
+        │   └── guest              # timestamp
+        └── shared/
+            ├── files/             # Shared file originals
+            └── manifest.jsonl     # Shared file list (append-only)
+```
+
+### Channel ID
+- Format: `ch-{random 6-digit hex}` (e.g., `ch-a1b2c3`)
+- Check for existing channel directory collision on creation
+
+### meta.json
+```json
+{
+  "id": "ch-a1b2c3",
+  "created_at": "2026-04-07T10:30:00Z",
+  "host": {
+    "role": "backend",
+    "description": "Backend API development session"
+  },
+  "guest": null,
+  "status": "open | connected"
+}
+```
+- No `mode` field — mode transitions are managed through `chat`/`chat:end` message flow
+
+---
+
+## 3. Message Format
+
+### JSONL: one line = one message
+```json
+{
+  "id": "msg-001",
+  "timestamp": "2026-04-07T10:31:00Z",
+  "skill": "ask | tell | chat | chat:end | share | review | delegate",
+  "content": "Send me the user API endpoint list",
+  "in_reply_to": null,
+  "attachments": [
+    {
+      "file_id": "f-001",
+      "filename": "user-type.ts",
+      "description": "User type definition"
+    }
+  ]
+}
+```
+
+- `in_reply_to`: Reference to original message ID when responding
+- `attachments`: **Available in all skills** (skill-independent)
+
+---
+
+## 4. Channel Skill System
+
+### Basic Skills
+
+| Skill | Awaits Response | Description |
+|-------|----------------|-------------|
+| `ask` | Yes | Question → wait for response |
+| `tell` | No | Information delivery, no response needed |
+
+### Extended Skills
+
+| Skill | Awaits Response | Description |
+|-------|----------------|-------------|
+| `chat` | - | Enter free conversation mode |
+| `chat:end` | No | End free conversation (either side can trigger) |
+| `share` | No | Upload file to storage and notify |
+| `review` | Yes | Request code/design review → wait for feedback |
+| `delegate` | Yes | Delegate task → wait for completion report |
+
+### Response Timeout
+
+| Skill | Default Timeout |
+|-------|----------------|
+| `ask` | 60s |
+| `review` | 180s |
+| `delegate` | 300s |
+
+---
+
+## 5. Channel File Storage
+
+### manifest.jsonl (append-only, conflict-free)
+```jsonl
+{"id":"f-001","filename":"user-type.ts","from":"host","timestamp":"2026-04-07T10:35:00Z","description":"User type definition","mime":"text/typescript","size":342}
+{"id":"f-002","filename":"login-screen.png","from":"guest","timestamp":"2026-04-07T10:40:00Z","description":"Login screenshot","mime":"image/png","size":48210}
+```
+
+### File Storage Rules
+- Original → copied to `shared/files/{file-id}_{filename}`
+- Copy is independent of original changes
+- Single file max: **10MB**, channel total max: **50MB**
+- `shared/` fully deleted on channel closure
+
+### Attachment Processing Flow (common to all skills)
+```
+1. Copy original file to shared/files/
+2. Append one line to manifest.jsonl
+3. Reference file_id in message attachments
+4. Receiver: read from shared/files/ using file_id
+```
+
+---
+
+## 6. Subagent-Based Communication
+
+### Passive Reception (listener)
+
+```
+listener subagent (run_in_background: true)
+  ├─ Poll partner's message file (3s interval)
+  ├─ Update heartbeat (10s interval)
+  ├─ On new message detected:
+  │    └─ return message content
+  └─ If channel directory missing:
+       └─ return "channel closed"
+
+Main agent:
+  ← Notification received
+  ├─ Process message
+  └─ Respawn new listener (background)
+```
+
+- Listener uses **detect 1 message → terminate → respawn** pattern
+- Multi-message: listener returns all unread messages up to that point
+
+### Active Waiting (ask, review, delegate)
+
+```
+sender subagent (run_in_background: false)
+  ├─ Write to message file
+  ├─ Poll partner's response file (3s interval)
+  ├─ On response with matching in_reply_to:
+  │    └─ return response content
+  └─ On timeout:
+       └─ return "no response (timeout)"
+
+Main agent:
+  ← Receives response and continues
+```
+
+### Send-Only (tell, share, chat, chat:end)
+
+```
+No subagent needed
+  ├─ Write directly to message file
+  └─ Complete immediately
+```
+
+---
+
+## 7. Command Spec
+
+### `/open`
+```yaml
+Args:
+  --role: Role description (required, e.g., "backend")
+  --description: Session description (optional)
+Actions:
+  1. Clean up orphan channels (delete channels with expired heartbeats)
+  2. Generate channel ID, create directory structure
+  3. Write meta.json (status: "open")
+  4. Initialize manifest.jsonl (empty file)
+  5. Spawn listener subagent (background)
+Output:
+  "Channel ch-a1b2c3 opened. Run /enter ch-a1b2c3 in the other session"
+```
+
+### `/enter {channel-id}`
+```yaml
+Args:
+  channel-id: Required
+  --role: Role description (required)
+  --description: Session description (optional)
+Actions:
+  1. Verify channel exists & status is "open"
+  2. Write guest info to meta.json, set status: "connected"
+  3. Spawn listener subagent (background)
+  4. Notify host of connection (tell)
+Output:
+  "Joined channel ch-a1b2c3. Partner: backend"
+```
+
+### `/close`
+```yaml
+Actions:
+  1. Delete entire channel directory (including shared/)
+  2. Listener subagent auto-terminates (detects missing directory)
+Output:
+  "Channel ch-a1b2c3 closed"
+```
+
+### `/status`
+```yaml
+Actions:
+  1. Scan ~/.claude/agent-communicate/channels/
+  2. Read each channel's meta.json
+Output:
+  "Active channels:
+   ch-a1b2c3 [connected] host:backend ↔ guest:frontend
+   ch-d4e5f6 [open] host:infra (waiting)"
+```
+
+---
+
+## 8. Polling & Heartbeat
+
+| Item | Value |
+|------|-------|
+| Message polling interval | 3s (default), 1-10s configurable |
+| Heartbeat update interval | 10s |
+| Heartbeat expiry threshold | 30s without update |
+| On heartbeat expiry | Auto-delete channel |
+| Orphan cleanup | Delete expired channels on `/open` |
+
+---
+
+## 9. Script Interfaces
+
+### poll.sh
+```bash
+# Detect new messages
+# Args: channel_path, watch_file(host|guest), last_read_line
+# Returns: JSON array of new messages or empty array
+./poll.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest 5
+```
+
+### send.sh
+```bash
+# Send message
+# Args: channel_path, sender(host|guest), skill, content, [in_reply_to], [attachment_paths...]
+./send.sh <channel_path> host ask "Send me the API spec"
+./send.sh <channel_path> guest tell "Done" msg-001
+./send.sh <channel_path> host share "Type definition" "" ./src/types/user.ts
+```
+
+### heartbeat.sh
+```bash
+# Update heartbeat
+# Args: channel_path, role(host|guest)
+./heartbeat.sh <channel_path> host
+```
+
+### cleanup.sh
+```bash
+# Clean up expired channels
+# Args: channels root path
+./cleanup.sh ~/.claude/agent-communicate/channels
+```
+
+---
+
+## 10. Error Handling
+
+| Scenario | Handling |
+|----------|----------|
+| Enter non-existent channel | "Channel not found" |
+| Enter already connected channel | "Channel already connected" |
+| Heartbeat expired | Auto-delete channel |
+| Polling finds missing directory | "Channel closed" notification, listener terminates |
+| Shared file exceeds size limit | "File size limit exceeded (max 10MB)" |
+| Channel storage exceeds limit | "Channel storage limit exceeded (max 50MB)" |
+| Shared file read failure | Skip file, show warning |
+| Response timeout | "No response (60s timeout)" |
+| Both sides close simultaneously | First deletion succeeds, other gets "Already closed" |
+| Both sides crash | Orphan cleanup on next `/open` |
+
+---
+
+## 11. End-to-End Flow Example
+
+```
+Session A (Backend)                    Session B (Frontend)
+    │                                      │
+    ├─ /open --role backend                │
+    ├─ Channel ch-a1b2c3 created           │
+    ├─ Spawn listener (bg)                 │
+    │                                      │
+    │                    ┌─ /enter ch-a1b2c3 --role frontend
+    │                    ├─ Spawn listener (bg)
+    │  ←── [tell] "connected" ──┤
+    ├─ Listener notified                   │
+    ├─ Respawn listener (bg)               │
+    │                                      │
+    │                    ├─ [ask] "Send me user API spec"
+    │                    ├─ sender subagent (fg, polling)
+    ├─ Listener notified │                 │
+    ├─ Copy user.ts to shared/             │
+    ├─ [tell+attachment] response          │
+    ├─ Respawn listener (bg) │             │
+    │                    ├─ sender detects response
+    │                    ├─ Read file from shared/
+    │                    └─ Continue work
+    │                                      │
+    ├─ [chat] "Let's discuss auth"         │
+    │                    ├─ Listener notified
+    │  ←── [chat] "JWT vs session?" ────── ├─
+    ├─ [chat] "Let's go with JWT"          │
+    │  ←── [chat] "Token expiry?" ──────── ├─
+    ├─ [chat:end]                          │
+    │                    ├─ Listener notified
+    │                                      │
+    ├─ /close                              │
+    ├─ Channel deleted                     │
+    │                    ├─ Listener: "channel closed"
+```
+
+---
+
+## 12. Plugin Structure
+
+```
+agent-communicate/
+├── .claude-plugin/
+│   └── plugin.json
+├── commands/
+│   ├── open.md
+│   ├── enter.md
+│   ├── close.md
+│   └── status.md
+├── agents/
+│   └── channel-listener.md
+├── skills/
+│   └── messaging/
+│       ├── SKILL.md
+│       └── scripts/
+│           ├── poll.sh
+│           ├── send.sh
+│           ├── heartbeat.sh
+│           └── cleanup.sh
+└── .gitignore              # Exclude channels/
+```

@@ -1,0 +1,9 @@
+{
+  "name": "agent-communicate",
+  "version": "0.1.0",
+  "description": "File-based 1:1 communication between independent Claude Code sessions via channel polling",
+  "author": {
+    "name": "betweenbits"
+  },
+  "keywords": ["communication", "inter-session", "channel", "polling", "collaboration", "agent-to-agent"]
+}
