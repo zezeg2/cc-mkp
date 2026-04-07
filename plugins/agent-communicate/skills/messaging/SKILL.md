@@ -24,6 +24,8 @@ Use channel skills to communicate with the partner session. Each skill has diffe
 - **`review`** — Send code or design for review, wait for feedback.
 - **`delegate`** — Assign a task to partner, wait for completion report.
 
+> **Phase 1 Note:** `chat`, `chat:end`, `share`, `review`, and `delegate` skills are defined in the spec but not yet active. Phase 1 supports `ask` and `tell` only.
+
 ## Sending Messages
 
 ### Fire-and-forget (tell, share, chat, chat:end)
@@ -63,6 +65,28 @@ Message reception is handled by the `channel-listener` agent running in the back
 1. The listener returns the message content to the main agent
 2. The main agent processes the message (respond, execute, etc.)
 3. A new listener is spawned for the next message
+
+## Listener Respawn Pattern
+
+After the `channel-listener` agent returns:
+
+1. Parse the return status:
+   - `STATUS: MESSAGES` → process messages, respawn listener
+   - `STATUS: CHANNEL_CLOSED` → notify user, stop
+   - `STATUS: PARTNER_DISCONNECTED` → notify user, offer to close
+   - `STATUS: TIMEOUT` → respawn listener (keep waiting)
+
+2. On MESSAGES status:
+   - Extract `LINES_READ` value for the next listener's `last_read_line`
+   - Parse `DATA` as JSON array of messages
+   - For each message, handle by skill:
+     - `ask`: Read the question, formulate a response, send via send.sh with `in_reply_to` set
+     - `tell`: Absorb information into context, no response needed
+   - Spawn new `channel-listener` with updated `last_read_line`
+
+3. On TIMEOUT:
+   - Spawn new `channel-listener` with the same `last_read_line`
+   - The channel is still active, just no new messages
 
 ## Scripts Reference
 
