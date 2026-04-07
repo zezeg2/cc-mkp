@@ -28,6 +28,20 @@ if [ "$SKILL_VALID" = false ]; then
   exit 1
 fi
 
+# Atomic append helper (uses flock if available)
+append_with_lock() {
+  local file="$1"
+  local content="$2"
+  if command -v flock &> /dev/null; then
+    (
+      flock -x 200
+      echo "$content" >> "$file"
+    ) 200>"${file}.lock"
+  else
+    echo "$content" >> "$file"
+  fi
+}
+
 CONTENT="$4"
 IN_REPLY_TO="${5:-}"
 shift 5 2>/dev/null || shift $#
@@ -90,8 +104,8 @@ if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
     cp "$filepath" "${CHANNEL_PATH}/shared/files/${FILE_ID}_${FILENAME}"
 
     # Append to manifest
-    echo "{\"id\":\"${FILE_ID}\",\"filename\":\"${FILENAME}\",\"from\":\"${SENDER}\",\"timestamp\":\"${TIMESTAMP}\",\"description\":${ESCAPED_CONTENT},\"mime\":\"${MIME}\",\"size\":${FILE_SIZE}}" \
-      >> "${CHANNEL_PATH}/shared/manifest.jsonl"
+    append_with_lock "${CHANNEL_PATH}/shared/manifest.jsonl" \
+      "{\"id\":\"${FILE_ID}\",\"filename\":\"${FILENAME}\",\"from\":\"${SENDER}\",\"timestamp\":\"${TIMESTAMP}\",\"description\":${ESCAPED_CONTENT},\"mime\":\"${MIME}\",\"size\":${FILE_SIZE}}"
 
     if [ "$FIRST" = true ]; then
       FIRST=false
@@ -112,6 +126,6 @@ fi
 # Build and append message
 MESSAGE="{\"id\":\"${MSG_ID}\",\"timestamp\":\"${TIMESTAMP}\",\"skill\":\"${SKILL}\",\"content\":${ESCAPED_CONTENT},\"in_reply_to\":${REPLY_FIELD},\"attachments\":${ATTACHMENTS_JSON}}"
 
-echo "$MESSAGE" >> "${CHANNEL_PATH}/${SENDER}.jsonl"
+append_with_lock "${CHANNEL_PATH}/${SENDER}.jsonl" "$MESSAGE"
 
 echo "$MSG_ID"

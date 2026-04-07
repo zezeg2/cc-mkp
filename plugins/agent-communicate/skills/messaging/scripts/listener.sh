@@ -4,6 +4,9 @@
 # Usage: listener.sh <channel_path> <watch_file: host|guest> <role: host|guest> <last_read_line>
 # Runs for up to 30 minutes. Exits when: message detected, channel closed, partner disconnected, or timeout.
 #
+# Environment variables:
+#   AGENT_COMM_POLL_INTERVAL  Poll interval in seconds (default: 3)
+#
 # Output format (structured, parseable by main agent):
 #   STATUS: MESSAGES|CHANNEL_CLOSED|PARTNER_DISCONNECTED|TIMEOUT
 #   LINES_READ: <number>  (only for MESSAGES status)
@@ -22,7 +25,7 @@ LAST_READ_LINE="${4:-0}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MAX_SECONDS=1800   # 30 minutes
-POLL_INTERVAL=3
+POLL_INTERVAL="${AGENT_COMM_POLL_INTERVAL:-3}"
 HEARTBEAT_INTERVAL=30
 ELAPSED=0
 LAST_HEARTBEAT=0

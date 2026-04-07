@@ -9,6 +9,12 @@
 
 set -euo pipefail
 
+# Check python3 availability
+if ! command -v python3 &> /dev/null; then
+  echo "ERROR: python3 is required but not found" >&2
+  exit 1
+fi
+
 CHANNEL_PATH="$1"
 ARCHIVE_ROOT="$2"
 

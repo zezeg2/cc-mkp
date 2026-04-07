@@ -9,6 +9,12 @@
 
 set -euo pipefail
 
+# Check python3 availability
+if ! command -v python3 &> /dev/null; then
+  echo "ERROR: python3 is required but not found" >&2
+  exit 1
+fi
+
 # Mode detection
 if [ "${1:-}" = "--list" ]; then
   ARCHIVES_ROOT="${2:?Usage: history.sh --list <archives_root>}"

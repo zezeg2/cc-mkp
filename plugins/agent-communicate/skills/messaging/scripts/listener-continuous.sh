@@ -7,6 +7,9 @@
 #
 # Usage: listener-continuous.sh <channel_path> <watch_file: host|guest> <role: host|guest> <last_read_line> <notify_file>
 #
+# Environment variables:
+#   AGENT_COMM_POLL_INTERVAL  Poll interval in seconds (default: 3)
+#
 # Output format: Each message batch is a block:
 #   ---NEW_MESSAGES---
 #   LINES_READ: <number>
@@ -26,6 +29,12 @@
 
 set -euo pipefail
 
+# Check python3 availability
+if ! command -v python3 &> /dev/null; then
+  echo "ERROR: python3 is required but not found" >&2
+  exit 1
+fi
+
 CHANNEL_PATH="$1"
 WATCH_FILE="$2"
 ROLE="$3"
@@ -34,7 +43,7 @@ NOTIFY_FILE="${5:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 MAX_SECONDS=1800   # 30 minutes
-POLL_INTERVAL=3
+POLL_INTERVAL="${AGENT_COMM_POLL_INTERVAL:-3}"
 HEARTBEAT_INTERVAL=30
 ELAPSED=0
 LAST_HEARTBEAT=0
