@@ -130,7 +130,7 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 ### Architecture
 
 Polling is handled by a dedicated bash script (`listener.sh`) running via
-`Bash run_in_background` with an extended timeout (600s). This avoids the
+`Bash run_in_background` with an extended timeout (1800s). This avoids the
 subagent respawn cycle that occurs when bash commands hit the default 120s
 timeout inside a subagent.
 
