@@ -21,32 +21,87 @@ Receive these via the agent prompt:
 
 ## Behavior
 
-1. **Poll loop**: Run the poll script every 3 seconds:
-   ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/poll.sh" \
-     "{channel_path}" "{watch_file}" "{last_read_line}"
-   ```
+Execute the following polling loop:
 
-2. **Heartbeat**: Update heartbeat every 10 seconds:
-   ```bash
-   date +%s > "{channel_path}/heartbeat/{role}"
-   ```
+```bash
+MAX_ITERATIONS=60  # ~3 minutes at 3s intervals
+ITERATION=0
 
-3. **On new messages detected**: Return all new messages immediately. The main agent will process them and spawn a new listener.
+while [ $ITERATION -lt $MAX_ITERATIONS ]; do
+  # 1. Poll for new messages
+  RESULT=$(bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/poll.sh" \
+    "{channel_path}" "{watch_file}" "{last_read_line}")
 
-4. **On channel directory missing**: Return `"CHANNEL_CLOSED"` — the channel was closed by the partner.
+  # 2. Check for channel closure
+  if [ "$RESULT" = "CHANNEL_CLOSED" ]; then
+    # Return immediately
+    exit  # → return CHANNEL_CLOSED status
+  fi
 
-5. **Timeout**: If no messages after 30 seconds, check partner heartbeat:
-   ```bash
-   partner_hb=$(cat "{channel_path}/heartbeat/{partner_role}")
-   now=$(date +%s)
-   diff=$((now - partner_hb))
-   ```
-   - If diff > 30: Return `"PARTNER_DISCONNECTED"`
-   - Otherwise: Continue polling
+  # 3. Check for new messages
+  MESSAGES=$(echo "$RESULT" | python3 -c "import sys,json; d=json.load(sys.stdin); print(len(d))" 2>/dev/null || echo 0)
+  if [ "$MESSAGES" -gt 0 ]; then
+    # Return messages immediately
+    exit  # → return messages status with data
+  fi
+
+  # 4. Update heartbeat every 3rd iteration (~9 seconds)
+  if [ $((ITERATION % 3)) -eq 0 ]; then
+    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/heartbeat.sh" \
+      "{channel_path}" "{role}"
+  fi
+
+  # 5. Check partner heartbeat
+  if [ $((ITERATION % 10)) -eq 0 ] && [ $ITERATION -gt 0 ]; then
+    PARTNER_ROLE=$( [ "{role}" = "host" ] && echo "guest" || echo "host" )
+    if [ -f "{channel_path}/heartbeat/${PARTNER_ROLE}" ]; then
+      PARTNER_HB=$(cat "{channel_path}/heartbeat/${PARTNER_ROLE}")
+      NOW=$(date +%s)
+      DIFF=$((NOW - PARTNER_HB))
+      if [ $DIFF -gt 30 ]; then
+        exit  # → return PARTNER_DISCONNECTED status
+      fi
+    fi
+  fi
+
+  sleep 3
+  ITERATION=$((ITERATION + 1))
+done
+
+# Timeout after max iterations
+exit  # → return TIMEOUT status
+```
+
+## Return Format
+
+Return a structured response the main agent can parse:
+
+- **On new messages:**
+  ```
+  STATUS: MESSAGES
+  LINES_READ: {last_read_line + count}
+  DATA:
+  {raw JSON array from poll.sh}
+  ```
+
+- **On channel closed:**
+  ```
+  STATUS: CHANNEL_CLOSED
+  ```
+
+- **On partner disconnected:**
+  ```
+  STATUS: PARTNER_DISCONNECTED
+  ```
+
+- **On timeout (no messages for ~3 minutes):**
+  ```
+  STATUS: TIMEOUT
+  ```
 
 ## Important
 
 - This agent runs with `run_in_background: true`
-- Terminate after detecting messages or errors — do NOT loop indefinitely
+- Terminate after detecting messages, errors, or timeout — do NOT loop indefinitely
 - The main agent will respawn a new listener after processing
+- Use the scripts via `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`
