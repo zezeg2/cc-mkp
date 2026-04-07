@@ -60,6 +60,17 @@ File limits: single file max 10MB, channel total max 50MB.
 
 Attachments can be included with **any** skill, not just `share`.
 
+### Best Practice: Long Content as Files
+
+For long responses (code reviews, delegate results, debate summaries), write content to a `.md` file and send via `share` instead of embedding in the message content. This keeps JSONL lines small and poll.sh parsing fast.
+
+```bash
+# Instead of: send.sh ... host tell "3000 lines of review..."
+# Do this:
+echo "review content..." > /tmp/review-result.md
+send.sh <channel_path> host share "Review result" "" /tmp/review-result.md
+```
+
 ## Receiving Shared Files
 
 When a message with `"skill":"share"` is received:
