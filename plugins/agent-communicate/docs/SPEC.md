@@ -122,38 +122,78 @@ File-based 1:1 communication plugin between independent Claude Code sessions. Me
 
 ---
 
-## 6. Subagent-Based Communication
+## 6. Listener-Based Communication
 
-### Passive Reception (listener)
+### Architecture
+
+Polling is handled by a dedicated bash script (`listener.sh`) running via
+`Bash run_in_background` with an extended timeout (600s). This avoids the
+subagent respawn cycle that occurs when bash commands hit the default 120s
+timeout inside a subagent.
+
+### Passive Reception (listener.sh)
 
 ```
-listener subagent (run_in_background: true)
-  ├─ Poll partner's message file (3s interval)
-  ├─ Update heartbeat (10s interval)
-  ├─ On new message detected:
-  │    └─ return message content
-  └─ If channel directory missing:
-       └─ return "channel closed"
+Bash run_in_background (timeout: 600000ms)
+  └─ listener.sh (self-contained polling loop)
+       ├─ Poll partner's message file (3s interval)
+       ├─ Update heartbeat (30s interval)
+       ├─ On new message detected:
+       │    ├─ Output structured status to stdout
+       │    └─ exit 0
+       ├─ If channel directory missing:
+       │    ├─ Output "STATUS: CHANNEL_CLOSED"
+       │    └─ exit 0
+       └─ On 10-minute timeout (no messages):
+            ├─ Output "STATUS: TIMEOUT"
+            └─ exit 0
 
 Main agent:
-  ← Notification received
-  ├─ Process message
-  └─ Respawn new listener (background)
+  ← Notification received (background task completed)
+  ├─ Parse STATUS from output
+  ├─ MESSAGES → process messages, respawn listener.sh
+  ├─ CHANNEL_CLOSED → notify user, stop
+  ├─ TIMEOUT → silently respawn listener.sh
+  └─ PARTNER_DISCONNECTED → notify user, offer to close
 ```
 
-- Listener uses **detect 1 message → terminate → respawn** pattern
+- Listener uses **detect messages → terminate → respawn** pattern
 - Multi-message: listener returns all unread messages up to that point
+- Key difference from subagent approach: bash script handles the entire
+  polling loop internally, avoiding the 120s bash timeout issue
+
+### listener.sh Output Format
+
+```
+STATUS: MESSAGES
+LINES_READ: 3
+DATA:
+[{...}, {...}]
+```
+
+```
+STATUS: CHANNEL_CLOSED
+```
+
+```
+STATUS: TIMEOUT
+```
+
+```
+STATUS: PARTNER_DISCONNECTED
+```
 
 ### Active Waiting (ask, review, delegate)
 
 ```
-sender subagent (run_in_background: false)
-  ├─ Write to message file
-  ├─ Poll partner's response file (3s interval)
-  ├─ On response with matching in_reply_to:
-  │    └─ return response content
-  └─ On timeout:
-       └─ return "no response (timeout)"
+Bash (foreground, with timeout)
+  └─ listener.sh with response-matching mode
+       ├─ Write message to channel via send.sh
+       ├─ Poll partner's response file (3s interval)
+       ├─ On response with matching in_reply_to:
+       │    └─ Output response content, exit 0
+       └─ On timeout:
+            └─ Output "STATUS: TIMEOUT", exit 0
 
 Main agent:
   ← Receives response and continues
@@ -162,8 +202,8 @@ Main agent:
 ### Send-Only (tell, share, chat, chat:end)
 
 ```
-No subagent needed
-  ├─ Write directly to message file
+No listener needed
+  ├─ Call send.sh directly
   └─ Complete immediately
 ```
 
@@ -181,7 +221,7 @@ Actions:
   2. Generate channel ID, create directory structure
   3. Write meta.json (status: "open")
   4. Initialize manifest.jsonl (empty file)
-  5. Spawn listener subagent (background)
+  5. Start listener.sh via Bash run_in_background (timeout: 600000ms)
 Output:
   "Channel ch-a1b2c3 opened. Run /enter ch-a1b2c3 in the other session"
 ```
@@ -195,7 +235,7 @@ Args:
 Actions:
   1. Verify channel exists & status is "open"
   2. Write guest info to meta.json, set status: "connected"
-  3. Spawn listener subagent (background)
+  3. Start listener.sh via Bash run_in_background (timeout: 600000ms)
   4. Notify host of connection (tell)
 Output:
   "Joined channel ch-a1b2c3. Partner: backend"
@@ -205,7 +245,7 @@ Output:
 ```yaml
 Actions:
   1. Delete entire channel directory (including shared/)
-  2. Listener subagent auto-terminates (detects missing directory)
+  2. Listener.sh auto-terminates (detects missing directory)
 Output:
   "Channel ch-a1b2c3 closed"
 ```
@@ -228,8 +268,10 @@ Output:
 | Item | Value |
 |------|-------|
 | Message polling interval | 3s (default), 1-10s configurable |
-| Heartbeat update interval | 10s |
-| Heartbeat expiry threshold | 30s without update |
+| Listener duration | 10 minutes (600s), then silent respawn |
+| Bash timeout setting | 600000ms (matches listener duration) |
+| Heartbeat update interval | 30s |
+| Heartbeat expiry threshold | 90s without update |
 | On heartbeat expiry | Auto-delete channel |
 | Orphan cleanup | Delete expired channels on `/open` |
 
@@ -237,9 +279,18 @@ Output:
 
 ## 9. Script Interfaces
 
+### listener.sh
+```bash
+# Long-running polling loop with heartbeat management
+# Args: channel_path, watch_file(host|guest), role(host|guest), last_read_line
+# Runs for up to 10 minutes, exits on: message detected, channel closed, or timeout
+# Output: Structured status (STATUS/LINES_READ/DATA lines)
+./listener.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest host 0
+```
+
 ### poll.sh
 ```bash
-# Detect new messages
+# Detect new messages (single check, no loop)
 # Args: channel_path, watch_file(host|guest), last_read_line
 # Returns: JSON array of new messages or empty array
 ./poll.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest 5
@@ -277,7 +328,7 @@ Output:
 | Enter non-existent channel | "Channel not found" |
 | Enter already connected channel | "Channel already connected" |
 | Heartbeat expired | Auto-delete channel |
-| Polling finds missing directory | "Channel closed" notification, listener terminates |
+| Polling finds missing directory | "Channel closed" notification, listener.sh terminates |
 | Shared file exceeds size limit | "File size limit exceeded (max 10MB)" |
 | Channel storage exceeds limit | "Channel storage limit exceeded (max 50MB)" |
 | Shared file read failure | Skip file, show warning |
@@ -294,13 +345,13 @@ Session A (Backend)                    Session B (Frontend)
     │                                      │
     ├─ /open --role backend                │
     ├─ Channel ch-a1b2c3 created           │
-    ├─ Spawn listener (bg)                 │
+    ├─ Start listener.sh (bg, 10min)       │
     │                                      │
     │                    ┌─ /enter ch-a1b2c3 --role frontend
-    │                    ├─ Spawn listener (bg)
+    │                    ├─ Start listener.sh (bg, 10min)
     │  ←── [tell] "connected" ──┤
-    ├─ Listener notified                   │
-    ├─ Respawn listener (bg)               │
+    ├─ listener.sh detects message         │
+    ├─ Respawn listener.sh (bg)            │
     │                                      │
     │                    ├─ [ask] "Send me user API spec"
     │                    ├─ sender subagent (fg, polling)
@@ -339,14 +390,15 @@ agent-communicate/
 │   ├── close.md
 │   └── status.md
 ├── agents/
-│   └── channel-listener.md
+│   └── channel-listener.md    # Invokes listener.sh, handles return status
 ├── skills/
 │   └── messaging/
 │       ├── SKILL.md
 │       └── scripts/
-│           ├── poll.sh
+│           ├── listener.sh    # Long-running polling loop (10min)
+│           ├── poll.sh        # Single-check message detection
 │           ├── send.sh
 │           ├── heartbeat.sh
 │           └── cleanup.sh
-└── .gitignore              # Exclude channels/
+└── .gitignore                 # Exclude channels/
 ```

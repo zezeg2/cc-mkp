@@ -58,7 +58,11 @@ Open a new communication channel for another Claude Code session to connect to.
    date +%s > ~/.claude/agent-communicate/channels/{channel-id}/heartbeat/host
    ```
 
-7. Spawn the `channel-listener` agent in background to poll `guest.jsonl` for incoming messages.
+7. Start the listener via Bash `run_in_background` with `timeout: 600000`:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener.sh" \
+     ~/.claude/agent-communicate/channels/{channel-id} guest host 0
+   ```
 
 8. **Remember session context** for use with future commands:
    - `channel_id`: the generated channel ID
@@ -76,11 +80,11 @@ Open a new communication channel for another Claude Code session to connect to.
 
 ## Message Reception
 
-When the `channel-listener` agent returns with new messages:
+When the listener script returns with new messages:
 
 1. Process each message based on its `skill` field:
    - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
    - `tell`: Absorb the information into context, no response needed
 2. Update `last_read_line` by adding the number of messages received
-3. Spawn a new `channel-listener` agent in background with the updated `last_read_line`
+3. Start a new listener via Bash `run_in_background` with `timeout: 600000` using the updated `last_read_line`
 4. Continue with the user's current task

@@ -60,7 +60,7 @@ Attachments can be included with **any** skill, not just `share`.
 
 ## Receiving Messages
 
-Message reception is handled by the `channel-listener` agent running in the background. When a message is received:
+Message reception is handled by `listener.sh` running via `Bash run_in_background` (timeout: 600000ms). The script polls for up to 10 minutes and only returns when messages are detected, the channel is closed, or the timeout expires. When a message is received:
 
 1. The listener returns the message content to the main agent
 2. The main agent processes the message (respond, execute, etc.)
@@ -68,7 +68,7 @@ Message reception is handled by the `channel-listener` agent running in the back
 
 ## Listener Respawn Pattern
 
-After the `channel-listener` agent returns:
+After `listener.sh` returns:
 
 1. Parse the return status:
    - `STATUS: MESSAGES` → process messages, respawn listener
@@ -82,10 +82,10 @@ After the `channel-listener` agent returns:
    - For each message, handle by skill:
      - `ask`: Read the question, formulate a response, send via send.sh with `in_reply_to` set
      - `tell`: Absorb information into context, no response needed
-   - Spawn new `channel-listener` with updated `last_read_line`
+   - Start new `listener.sh` via Bash `run_in_background` with updated `last_read_line`
 
 3. On TIMEOUT:
-   - Spawn new `channel-listener` with the same `last_read_line`
+   - Start new `listener.sh` via Bash `run_in_background` with the same `last_read_line`
    - The channel is still active, just no new messages
 
 ## Scripts Reference
@@ -96,3 +96,4 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`poll.sh`** — Check for new messages since last read line
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
+- **`listener.sh`** — Long-running polling loop (up to 10 min) with heartbeat management; run via `Bash run_in_background` with `timeout: 600000`
