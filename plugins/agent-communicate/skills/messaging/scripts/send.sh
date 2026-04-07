@@ -56,6 +56,10 @@ if [ ${#ATTACHMENT_PATHS[@]} -gt 0 ]; then
   ATTACHMENTS_JSON="["
   FIRST=true
   for filepath in "${ATTACHMENT_PATHS[@]}"; do
+    # Skip empty strings and non-path arguments
+    [ -z "$filepath" ] && continue
+    [[ "$filepath" != /* && "$filepath" != ./* && "$filepath" != ../* && "$filepath" != ~/* ]] && continue
+
     if [ ! -f "$filepath" ]; then
       echo "WARNING: File not found: $filepath"
       continue
