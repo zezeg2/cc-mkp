@@ -31,7 +31,7 @@ LAST_READ_LINE="${4:-0}"
 NOTIFY_FILE="${5:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-MAX_SECONDS=1800   # 30 minutes
+MAX_SECONDS=0   # 0 = run indefinitely until channel closed or partner disconnected
 POLL_INTERVAL="${AGENT_COMM_POLL_INTERVAL:-3}"
 HEARTBEAT_INTERVAL=30
 ELAPSED=0
@@ -50,7 +50,7 @@ fi
 # Initial heartbeat
 bash "$SCRIPT_DIR/heartbeat.sh" "$CHANNEL_PATH" "$ROLE" > /dev/null
 
-while [ $ELAPSED -lt $MAX_SECONDS ]; do
+while true; do
   # 1. Check channel exists
   if [ ! -d "$CHANNEL_PATH" ]; then
     echo "[$(date +%H:%M:%S)] STATUS: CHANNEL_CLOSED"
@@ -113,10 +113,4 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
   sleep $POLL_INTERVAL
   ELAPSED=$((ELAPSED + POLL_INTERVAL))
 done
-
-echo "[$(date +%H:%M:%S)] STATUS: TIMEOUT"
-# Signal the notification watcher
-if [ -n "$NOTIFY_FILE" ]; then
-  echo "NEW" > "$NOTIFY_FILE"
-fi
-exit 0
+# Loop only exits via CHANNEL_CLOSED or PARTNER_DISCONNECTED inside the loop
