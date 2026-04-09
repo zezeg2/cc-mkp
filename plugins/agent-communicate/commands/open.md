@@ -64,21 +64,21 @@ Open a new communication channel for another Claude Code session to connect to.
 
 7. Start the continuous listener and notification watcher:
 
-   First, set up file paths:
-   - `notify_file`: `/tmp/agent-comm-notify-{channel-id}`
-   - `output_file`: The output file path from the background task
+   Initialize watcher-state:
+   ```bash
+   echo "0" > ~/.claude/agent-communicate/channels/{channel-id}/watcher-state
+   ```
 
    Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
      ~/.claude/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}
    ```
-   Note the output file path.
 
    Then start the notification watcher via Bash `run_in_background`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id} {listener-output-file} 0
+     /tmp/agent-comm-notify-{channel-id}
    ```
 
 8. **Remember session context** for use with future commands:
@@ -99,22 +99,42 @@ Open a new communication channel for another Claude Code session to connect to.
 
 When the notification watcher completes (background task notification):
 
-1. Read the watcher's output to get new message blocks from the listener
-2. Process each `---NEW_MESSAGES---` block:
-   0. (All skills) Display received/sent messages to the user:
-      - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
-      - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
-      - If attachments: `[파일] {filename}`
-      - If in_reply_to: `↩ {in_reply_to}`
-   - `ask`: Formulate a response and send via send.sh with `in_reply_to` set to the message ID
-   - `tell`: Absorb the information into context, no response needed
-   - `share`: Read the attached file(s) from `{channel_path}/shared/files/{file_id}_{filename}` and absorb into context
-   - `chat`: Respond autonomously to continue the conversation
-   - `chat:end`: Stop autonomous responding, resume normal operation
-   - `review`: Review the attached code/design autonomously and send feedback with `in_reply_to`
-   - `delegate`: Execute the requested task autonomously and report results with `in_reply_to`
-   - `debate`: Extract DEBATE_LOOP:N, present your position autonomously, track rounds
-   - `debate:end`: Output the debate summary to the user
+1. Check watcher output:
+   - `NEW_MESSAGE`: new messages available
+   - `WATCHER_TIMEOUT`: no messages for 30 minutes, respawn watcher
+
+2. On `NEW_MESSAGE`:
+   a. Read `last_read_line` from `{channel_path}/watcher-state`
+   b. Poll for new messages:
+      ```bash
+      bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/poll.sh" \
+        {channel_path} {watch_file} {last_read_line}
+      ```
+   c. Process each message by skill:
+      0. (All skills) Display received/sent messages to the user:
+         - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
+         - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
+         - If attachments: `[파일] {filename}`
+         - If in_reply_to: `↩ {in_reply_to}`
+      - `ask`: Formulate a response and send via send.sh with `--reply-to` set to the message ID
+      - `tell`: Absorb the information into context, no response needed
+      - `share`: Read the attached file(s) from `{channel_path}/shared/files/{file_id}_{filename}`
+      - `chat`: Respond autonomously (see Autonomous Response Conditions)
+      - `chat:end`: Stop autonomous responding
+      - `review`: Review autonomously and send feedback with `--reply-to`
+      - `delegate`: Execute task autonomously and report with `--reply-to`
+      - `debate`: Extract DEBATE_LOOP:N, present position autonomously
+      - `debate:end`: Output summary to user
+   d. Update `watcher-state` with the new message count:
+      ```bash
+      echo "{new_last_read_line}" > {channel_path}/watcher-state
+      ```
+
+3. Respawn the notification watcher:
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
+     /tmp/agent-comm-notify-{channel-id}
+   ```
 
 ### Autonomous Response Conditions
 
@@ -142,11 +162,3 @@ Predefined skill chains for multi-step workflows:
 1. After receiving an `ask` response, if follow-up needed:
    - Auto-send follow-up `ask` with `--chain-id <id> --chain-step 1`
    - After second response: send `tell` with conclusion + `--chain-id <id> --chain-step 2`
-
-3. Check for `---STATUS---` blocks (CHANNEL_CLOSED, PARTNER_DISCONNECTED, TIMEOUT)
-4. Extract `PROCESSED_THROUGH: N` from watcher output
-5. Respawn the notification watcher only (the continuous listener keeps running):
-   ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id} {listener-output-file} {PROCESSED_THROUGH value}
-   ```

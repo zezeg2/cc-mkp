@@ -12,17 +12,16 @@ sleep 1
 bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" guest tell "first message" > /dev/null
 sleep 4  # Wait for poll cycle
 
-# Check output has message
+# Check output has message log
 OUTPUT=$(cat "$TEST_TMPDIR/listener-output.txt")
-assert_contains "$OUTPUT" "---NEW_MESSAGES---"
-assert_contains "$OUTPUT" "first message"
+assert_contains "$OUTPUT" "MESSAGES:"
 
 # Send another message — listener should still be running
 bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" guest tell "second message" > /dev/null
 sleep 4
 
 OUTPUT=$(cat "$TEST_TMPDIR/listener-output.txt")
-assert_contains "$OUTPUT" "second message"
+assert_contains "$OUTPUT" "MESSAGES:"
 
 # Verify listener is still alive
 kill -0 $LISTENER_PID 2>/dev/null
@@ -64,8 +63,8 @@ bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host tell "batch2" > /dev/null
 sleep 4
 
 OUTPUT=$(cat "$TEST_TMPDIR/listener-output3.txt")
-# Should have multiple NEW_MESSAGES blocks
-BLOCK_COUNT=$(echo "$OUTPUT" | grep -cFe "---NEW_MESSAGES---")
+# Should have multiple MESSAGES log lines
+BLOCK_COUNT=$(echo "$OUTPUT" | grep -cFe "MESSAGES:")
 assert_eq "$([ $BLOCK_COUNT -ge 2 ] && echo ok)" "ok"
 
 kill $LISTENER_PID 2>/dev/null

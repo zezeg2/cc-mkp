@@ -10,22 +10,11 @@
 # Environment variables:
 #   AGENT_COMM_POLL_INTERVAL  Poll interval in seconds (default: 3)
 #
-# Output format: Each message batch is a block:
-#   ---NEW_MESSAGES---
-#   LINES_READ: <number>
-#   DATA:
-#   <JSON array>
-#   ---END_MESSAGES---
-#
-# Status changes are output as:
-#   ---STATUS---
-#   CHANNEL_CLOSED
-#   ---END_STATUS---
-#
-# or:
-#   ---STATUS---
-#   PARTNER_DISCONNECTED
-#   ---END_STATUS---
+# Output format: Single-line log per event (for debugging):
+#   [HH:MM:SS] MESSAGES: N new (total read: N)
+#   [HH:MM:SS] STATUS: CHANNEL_CLOSED
+#   [HH:MM:SS] STATUS: PARTNER_DISCONNECTED
+#   [HH:MM:SS] STATUS: TIMEOUT
 
 set -euo pipefail
 
@@ -50,9 +39,7 @@ LAST_HEARTBEAT=0
 
 # Initial check
 if [ ! -d "$CHANNEL_PATH" ]; then
-  echo "---STATUS---"
-  echo "CHANNEL_CLOSED"
-  echo "---END_STATUS---"
+  echo "[$(date +%H:%M:%S)] STATUS: CHANNEL_CLOSED"
   # Signal the notification watcher
   if [ -n "$NOTIFY_FILE" ]; then
     echo "NEW" > "$NOTIFY_FILE"
@@ -66,9 +53,7 @@ bash "$SCRIPT_DIR/heartbeat.sh" "$CHANNEL_PATH" "$ROLE" > /dev/null
 while [ $ELAPSED -lt $MAX_SECONDS ]; do
   # 1. Check channel exists
   if [ ! -d "$CHANNEL_PATH" ]; then
-    echo "---STATUS---"
-    echo "CHANNEL_CLOSED"
-    echo "---END_STATUS---"
+    echo "[$(date +%H:%M:%S)] STATUS: CHANNEL_CLOSED"
     # Signal the notification watcher
     if [ -n "$NOTIFY_FILE" ]; then
       echo "NEW" > "$NOTIFY_FILE"
@@ -80,9 +65,7 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
   RESULT=$(bash "$SCRIPT_DIR/poll.sh" "$CHANNEL_PATH" "$WATCH_FILE" "$LAST_READ_LINE")
 
   if [ "$RESULT" = "CHANNEL_CLOSED" ]; then
-    echo "---STATUS---"
-    echo "CHANNEL_CLOSED"
-    echo "---END_STATUS---"
+    echo "[$(date +%H:%M:%S)] STATUS: CHANNEL_CLOSED"
     # Signal the notification watcher
     if [ -n "$NOTIFY_FILE" ]; then
       echo "NEW" > "$NOTIFY_FILE"
@@ -94,11 +77,7 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
   COUNT=$(echo "$RESULT" | python3 -c "import sys,json; print(len(json.load(sys.stdin)))" 2>/dev/null || echo 0)
   if [ "$COUNT" -gt 0 ]; then
     LAST_READ_LINE=$((LAST_READ_LINE + COUNT))
-    echo "---NEW_MESSAGES---"
-    echo "LINES_READ: $LAST_READ_LINE"
-    echo "DATA:"
-    echo "$RESULT"
-    echo "---END_MESSAGES---"
+    echo "[$(date +%H:%M:%S)] MESSAGES: $COUNT new (total read: $LAST_READ_LINE)"
     # Signal the notification watcher
     if [ -n "$NOTIFY_FILE" ]; then
       echo "NEW" > "$NOTIFY_FILE"
@@ -121,9 +100,7 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
       NOW=$(date +%s)
       DIFF=$((NOW - PARTNER_HB))
       if [ $DIFF -gt 300 ]; then
-        echo "---STATUS---"
-        echo "PARTNER_DISCONNECTED"
-        echo "---END_STATUS---"
+        echo "[$(date +%H:%M:%S)] STATUS: PARTNER_DISCONNECTED"
         # Signal the notification watcher
         if [ -n "$NOTIFY_FILE" ]; then
           echo "NEW" > "$NOTIFY_FILE"
@@ -137,9 +114,7 @@ while [ $ELAPSED -lt $MAX_SECONDS ]; do
   ELAPSED=$((ELAPSED + POLL_INTERVAL))
 done
 
-echo "---STATUS---"
-echo "TIMEOUT"
-echo "---END_STATUS---"
+echo "[$(date +%H:%M:%S)] STATUS: TIMEOUT"
 # Signal the notification watcher
 if [ -n "$NOTIFY_FILE" ]; then
   echo "NEW" > "$NOTIFY_FILE"

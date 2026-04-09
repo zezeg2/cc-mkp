@@ -223,24 +223,19 @@ Start both via `Bash run_in_background`:
 
 ## Notification Watcher Pattern
 
-When the notification watcher completes (background task notification fires):
+The continuous listener and notification watcher work together:
 
-1. Read the watcher's output — it contains new lines from the listener's output file
-2. Parse `---NEW_MESSAGES---` blocks:
-   - `LINES_READ: N` — the new last_read_line (tracked by listener internally)
-   - `DATA:` followed by JSON array of messages
-3. Process messages by skill type
-4. Check for `---STATUS---` blocks:
-   - `CHANNEL_CLOSED` → notify user, listener has exited
-   - `PARTNER_DISCONNECTED` → notify user, listener has exited
-   - `TIMEOUT` → listener has exited after 30 minutes
-5. Extract `PROCESSED_THROUGH: N` from watcher output
-6. Respawn only the watcher (listener keeps running — no gaps):
-   ```bash
-   bash notify-watcher.sh <notify_file> <output_file> <PROCESSED_THROUGH value>
-   ```
+1. `listener-continuous.sh` runs in background, polls for messages
+2. On new message: writes "NEW" to the notify file
+3. `notify-watcher.sh` detects the notify file content → exits → triggers auto-notification
+4. Main agent receives notification:
+   - Reads `watcher-state` for current `last_read_line`
+   - Calls `poll.sh` directly to get new messages from JSONL
+   - Processes messages
+   - Updates `watcher-state` with new line count
+   - Respawns watcher (no offset parameter needed)
 
-The listener is never respawned mid-session — only the lightweight watcher is recycled after each notification.
+Key: The watcher only signals "something new happened." The main agent reads messages directly from JSONL via poll.sh, using a single tracking file (watcher-state) for position.
 
 ## Scripts Reference
 
@@ -251,4 +246,4 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
 - **`listener-continuous.sh`** — Continuous long-running listener that outputs message batches without terminating; writes to notify file on each message; run via `Bash run_in_background` with `timeout: 1800000`
-- **`notify-watcher.sh`** — Lightweight watcher that polls a notify file and exits when triggered; outputs new listener content since last processed line; respawn after each notification
+- **`notify-watcher.sh`** — Lightweight watcher: polls notify file, exits when triggered, outputs "NEW_MESSAGE" or "WATCHER_TIMEOUT". Takes only notify_file path as argument.

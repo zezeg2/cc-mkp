@@ -3,39 +3,25 @@
 #
 # Waits for a notification file to have content, then exits.
 # Designed to trigger Claude Code's background task completion notification.
+# Does NOT read message content — the main agent uses poll.sh directly.
 #
-# Usage: notify-watcher.sh <notify_file> <output_file> <last_processed_line>
+# Usage: notify-watcher.sh <notify_file> [max_wait=1800]
 #
-# On exit, outputs new lines from output_file since last_processed_line.
+# Output: "NEW_MESSAGE" or "WATCHER_TIMEOUT"
 #
 # Example:
-#   ./notify-watcher.sh /tmp/notify-ch-abc /tmp/listener-output.txt 0
+#   ./notify-watcher.sh /tmp/agent-comm-notify-ch-abc
 
 set -euo pipefail
 
 NOTIFY_FILE="$1"
-OUTPUT_FILE="$2"
-LAST_PROCESSED="${3:-0}"
-MAX_WAIT=1800  # 30 minutes
+MAX_WAIT="${2:-1800}"
 ELAPSED=0
-
-# Do NOT clear notify file on start — it may already have a pending notification
 
 while [ $ELAPSED -lt $MAX_WAIT ]; do
   if [ -s "$NOTIFY_FILE" ]; then
-    # Notification received — output new lines from listener output
-    if [ -f "$OUTPUT_FILE" ]; then
-      TOTAL_LINES=$(wc -l < "$OUTPUT_FILE" | tr -d ' ')
-      if [ "$TOTAL_LINES" -gt "$LAST_PROCESSED" ]; then
-        tail -n +$((LAST_PROCESSED + 1)) "$OUTPUT_FILE"
-        echo "PROCESSED_THROUGH: $TOTAL_LINES"
-      else
-        echo "NO_NEW"
-        echo "PROCESSED_THROUGH: $LAST_PROCESSED"
-      fi
-    fi
-    # Clear for next watcher
     > "$NOTIFY_FILE"
+    echo "NEW_MESSAGE"
     exit 0
   fi
   sleep 1

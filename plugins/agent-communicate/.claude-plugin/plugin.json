@@ -1,6 +1,6 @@
 {
   "name": "agent-communicate",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "File-based 1:1 communication between independent Claude Code sessions via channel polling",
   "author": {
     "name": "betweenbits"
