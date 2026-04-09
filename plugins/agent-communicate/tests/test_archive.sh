@@ -46,6 +46,11 @@ bash "$SCRIPTS/archive.sh" "$CHANNEL_PATH" "$ARCHIVE_ROOT" > /dev/null
 META=$(cat "$ARCHIVE_ROOT/ch-test01/meta.json")
 assert_contains "$META" '"shared_files"'
 assert_contains "$META" "doc.txt"
+# Verify actual file was copied
+SHARED_FILES=$(ls "$ARCHIVE_ROOT/ch-test01/shared/files/" 2>/dev/null)
+assert_not_empty "$SHARED_FILES"
+SHARED_CONTENT=$(cat "$ARCHIVE_ROOT/ch-test01/shared/files/"*doc.txt 2>/dev/null)
+assert_eq "$SHARED_CONTENT" "test content"
 teardown_test_channel
 
 echo "--- archive: handles empty channel ---"

@@ -2,7 +2,7 @@
 # archive.sh — Archive channel data to project directory
 #
 # Usage: archive.sh <channel_path> <archive_root>
-# Creates: {archive_root}/{channel-id}/meta.json + messages.jsonl
+# Creates: {archive_root}/{channel-id}/meta.json + messages.jsonl + shared/files/
 #
 # Example:
 #   ./archive.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 /project/.claude/agent-communicate/archives
@@ -81,3 +81,10 @@ with open('${ARCHIVE_DIR}/meta.json', 'w') as f:
 
 print(f'Archived {len(msgs)} messages to ${ARCHIVE_DIR}')
 "
+
+# 6. Copy shared files to archive
+SHARED_DIR="$CHANNEL_PATH/shared/files"
+if [ -d "$SHARED_DIR" ] && [ "$(ls -A "$SHARED_DIR" 2>/dev/null)" ]; then
+  mkdir -p "$ARCHIVE_DIR/shared/files"
+  cp -r "$SHARED_DIR"/* "$ARCHIVE_DIR/shared/files/"
+fi
