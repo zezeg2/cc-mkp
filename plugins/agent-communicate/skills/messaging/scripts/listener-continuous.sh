@@ -78,8 +78,8 @@ while true; do
   if [ "$COUNT" -gt 0 ]; then
     LAST_READ_LINE=$((LAST_READ_LINE + COUNT))
     echo "[$(date +%H:%M:%S)] MESSAGES: $COUNT new (total read: $LAST_READ_LINE)"
-    # Signal the notification watcher
-    if [ -n "$NOTIFY_FILE" ]; then
+    # Signal the notification watcher (only if not already signaled)
+    if [ -n "$NOTIFY_FILE" ] && [ ! -s "$NOTIFY_FILE" ]; then
       echo "NEW" > "$NOTIFY_FILE"
     fi
     # DON'T EXIT — continue polling
