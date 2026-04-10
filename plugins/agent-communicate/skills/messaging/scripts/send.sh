@@ -24,24 +24,6 @@ if ! command -v python3 &> /dev/null; then
   exit 1
 fi
 
-CHANNEL_PATH="$1"
-SENDER="$2"       # "host" or "guest"
-SKILL="$3"
-
-# Validate skill
-VALID_SKILLS="ask tell chat chat:end share review delegate debate debate:end"
-SKILL_VALID=false
-for valid in $VALID_SKILLS; do
-  if [ "$SKILL" = "$valid" ]; then
-    SKILL_VALID=true
-    break
-  fi
-done
-if [ "$SKILL_VALID" = false ]; then
-  echo "ERROR: Invalid skill '$SKILL'. Valid: $VALID_SKILLS"
-  exit 1
-fi
-
 # Atomic append helper (uses flock if available)
 append_with_lock() {
   local file="$1"
@@ -56,12 +38,17 @@ append_with_lock() {
   fi
 }
 
-# Parse content and optional flags
-# Support two calling conventions:
-#   1. Positional: send.sh <path> <sender> <skill> "content" [--flags...]
-#   2. All flags:  send.sh <path> <sender> <skill> --content "content" [--flags...]
-# If $4 starts with "--", treat everything as flags (agent may have put flags before content)
+# Parse arguments — supports three calling conventions:
+#   1. Positional:    send.sh <path> <sender> <skill> "content" [--flags...]
+#   2. Mixed:         send.sh <path> <sender> <skill> --content "content" [--flags...]
+#   3. All flags:     send.sh --channel <path> --sender host --skill chat --content "text" [--flags...]
+#
+# Detection: if $1 starts with "--", parse everything as flags.
+#            Otherwise, first 3 are positional, rest are flags.
 
+CHANNEL_PATH=""
+SENDER=""
+SKILL=""
 CONTENT=""
 IN_REPLY_TO=""
 AUTO=false
@@ -70,17 +57,28 @@ ATTACHMENT_PATHS=()
 CHAIN_ID=""
 CHAIN_STEP=""
 
-if [ $# -gt 0 ] && [[ "$4" != --* ]]; then
-  # Convention 1: $4 is content
-  CONTENT="$4"
-  shift 4
+if [[ "${1:-}" == --* ]]; then
+  # All flags mode
+  :
 else
-  # Convention 2: $4 starts with -- or missing, parse all as flags
+  # First 3 positional
+  CHANNEL_PATH="$1"
+  SENDER="$2"
+  SKILL="$3"
   shift 3
+  # If $1 (was $4) is not a flag, treat as content
+  if [ $# -gt 0 ] && [[ "$1" != --* ]]; then
+    CONTENT="$1"
+    shift
+  fi
 fi
 
+# Parse remaining flags
 while [ $# -gt 0 ]; do
   case "$1" in
+    --channel)    CHANNEL_PATH="$2"; shift 2 ;;
+    --sender)     SENDER="$2"; shift 2 ;;
+    --skill)      SKILL="$2"; shift 2 ;;
     --content)    CONTENT="$2"; shift 2 ;;
     --reply-to)   IN_REPLY_TO="$2"; shift 2 ;;
     --auto)       AUTO=true; shift ;;
@@ -92,8 +90,35 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Validate required fields
+if [ -z "$CHANNEL_PATH" ]; then
+  echo "ERROR: Channel path required (positional arg 1 or --channel)"
+  exit 1
+fi
+if [ -z "$SENDER" ]; then
+  echo "ERROR: Sender required (positional arg 2 or --sender)"
+  exit 1
+fi
+if [ -z "$SKILL" ]; then
+  echo "ERROR: Skill required (positional arg 3 or --skill)"
+  exit 1
+fi
 if [ -z "$CONTENT" ]; then
-  echo "ERROR: Content is required. Use positional arg or --content flag."
+  echo "ERROR: Content required (positional arg 4 or --content)"
+  exit 1
+fi
+
+# Validate skill
+VALID_SKILLS="ask tell chat chat:end share review delegate debate debate:end"
+SKILL_VALID=false
+for valid in $VALID_SKILLS; do
+  if [ "$SKILL" = "$valid" ]; then
+    SKILL_VALID=true
+    break
+  fi
+done
+if [ "$SKILL_VALID" = false ]; then
+  echo "ERROR: Invalid skill '$SKILL'. Valid: $VALID_SKILLS"
   exit 1
 fi
 
