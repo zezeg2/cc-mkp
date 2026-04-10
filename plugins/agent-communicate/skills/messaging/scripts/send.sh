@@ -118,7 +118,7 @@ if [ "$AUTO" = true ]; then
     exit 1
   fi
 
-  # Hard ceiling: max 20 auto messages per channel
+  # Hard ceiling: max auto messages per channel (default 50, configurable via AGENT_COMM_MAX_AUTO)
   AUTO_COUNT=0
   for f in "$CHANNEL_PATH/host.jsonl" "$CHANNEL_PATH/guest.jsonl"; do
     if [ -f "$f" ]; then
@@ -126,8 +126,9 @@ if [ "$AUTO" = true ]; then
       AUTO_COUNT=$((AUTO_COUNT + FILE_AUTO))
     fi
   done
-  if [ "$AUTO_COUNT" -ge 20 ]; then
-    echo "ERROR: Auto message ceiling reached (20 per channel)"
+  MAX_AUTO="${AGENT_COMM_MAX_AUTO:-50}"
+  if [ "$AUTO_COUNT" -ge "$MAX_AUTO" ]; then
+    echo "ERROR: Auto message ceiling reached (${MAX_AUTO} per channel)"
     exit 1
   fi
 fi

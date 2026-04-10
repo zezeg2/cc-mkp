@@ -1,6 +1,9 @@
 #!/bin/bash
 source "$(dirname "$0")/helpers.sh"
 
+# Use low ceiling for testing
+export AGENT_COMM_MAX_AUTO=20
+
 echo "--- ttl: auto with ttl=0 rejected ---"
 setup_test_channel
 RESULT=$(bash "$SCRIPTS/send.sh" "$CHANNEL_PATH" host chat "hello" --auto --ttl 0 2>&1 || true)
