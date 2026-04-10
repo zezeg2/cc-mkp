@@ -18,6 +18,12 @@
 
 set -euo pipefail
 
+# Check python3 availability
+if ! command -v python3 &> /dev/null; then
+  echo "ERROR: python3 is required but not found" >&2
+  exit 1
+fi
+
 CHANNEL_PATH="$1"
 SENDER="$2"       # "host" or "guest"
 SKILL="$3"

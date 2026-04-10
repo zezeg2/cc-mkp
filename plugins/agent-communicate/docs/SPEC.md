@@ -184,29 +184,16 @@ Main agent:
 - Only notify-watcher.sh is respawned after each notification (lightweight)
 - Gap-free: no message loss between watcher respawns since listener runs continuously
 
-### listener-continuous.sh Output Format (written to output file)
+### listener-continuous.sh Output Format (stdout, for debugging)
 
 ```
----NEW_MESSAGES---
-LINES_READ: 3
-DATA:
-[{...}, {...}]
+[10:30:15] MESSAGES: 2 new (total read: 3)
+[10:35:22] STATUS: CHANNEL_CLOSED
+[10:40:01] STATUS: PARTNER_DISCONNECTED
 ```
 
-```
----STATUS---
-CHANNEL_CLOSED
-```
-
-```
----STATUS---
-TIMEOUT
-```
-
-```
----STATUS---
-PARTNER_DISCONNECTED
-```
+Note: The listener's stdout is for debugging only. Message delivery is via
+the notify file → watcher → main agent reads JSONL via poll.sh.
 
 ### Active Waiting (ask, review, delegate)
 
@@ -341,19 +328,27 @@ Chain state stored at `{channel}/chains/{id}.json`.
 ### listener-continuous.sh
 ```bash
 # Continuous long-running polling loop with heartbeat management
-# Args: channel_path, watch_file(host|guest), role(host|guest), output_file, notify_file
-# Runs for up to 30 minutes; never terminates mid-session on message detection
-# Writes message batches to output_file and triggers notify_file on each new message
-./listener-continuous.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest host /tmp/listener-out.txt /tmp/listener-notify
+# Args: channel_path, watch_file(host|guest), role(host|guest), last_read_line, notify_file
+# Runs indefinitely until channel closed or partner disconnected
+# Writes "NEW" to notify_file when messages detected
+./listener-continuous.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest host 0 /tmp/agent-comm-notify-ch-a1b2c3-host
 ```
 
 ### notify-watcher.sh
 ```bash
-# Lightweight watcher that exits when notified by listener-continuous.sh
-# Args: notify_file, output_file, last_processed_line
-# Outputs new content from output_file since last_processed_line
-# Respawn after each notification; listener-continuous.sh keeps running
-./notify-watcher.sh /tmp/listener-notify /tmp/listener-out.txt 0
+# Lightweight watcher: polls notify file, exits when triggered
+# Args: notify_file [max_wait=1800]
+# Outputs "NEW_MESSAGE" or "WATCHER_TIMEOUT"
+# Main agent reads messages via poll.sh after notification
+./notify-watcher.sh /tmp/agent-comm-notify-ch-a1b2c3-host
+```
+
+### close.sh
+```bash
+# Close channel: permission check → notification → archive → kill listeners → delete → cleanup
+# Args: channel_path, role(host|guest), archive_root
+# Only the host can close a channel
+./close.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 host "$(pwd)/.claude/agent-communicate/archives"
 ```
 
 ### poll.sh

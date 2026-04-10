@@ -41,7 +41,13 @@ else
   echo "WARNING: Archive failed — $ARCHIVE_RESULT"
 fi
 
-# 5. Delete channel directory
+# 5. Kill listener processes for this channel
+pkill -f "listener-continuous.sh.*${CHANNEL_ID}" 2>/dev/null || true
+
+# 6. Delete channel directory
 rm -rf "$CHANNEL_PATH"
+
+# 7. Clean up /tmp notify files
+rm -f "/tmp/agent-comm-notify-${CHANNEL_ID}-host" "/tmp/agent-comm-notify-${CHANNEL_ID}-guest" 2>/dev/null
 
 echo "Channel $CHANNEL_ID closed."
