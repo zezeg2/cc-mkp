@@ -72,13 +72,13 @@ Open a new communication channel for another Claude Code session to connect to.
    Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
-     ~/.claude/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}
+     ~/.claude/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}-host
    ```
 
    Then start the notification watcher via Bash `run_in_background`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id}
+     /tmp/agent-comm-notify-{channel-id}-host
    ```
 
 8. **Remember session context** for use with future commands:
@@ -133,7 +133,7 @@ When the notification watcher completes (background task notification):
 3. Respawn the notification watcher:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id}
+     /tmp/agent-comm-notify-{channel-id}-host
    ```
 
 ### Autonomous Response Conditions

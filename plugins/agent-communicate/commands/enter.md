@@ -45,13 +45,13 @@ Join an existing communication channel opened by another session.
    Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
-     ~/.claude/agent-communicate/channels/{channel-id} host guest 0 /tmp/agent-comm-notify-{channel-id}
+     ~/.claude/agent-communicate/channels/{channel-id} host guest 0 /tmp/agent-comm-notify-{channel-id}-guest
    ```
 
    Then start the notification watcher via Bash `run_in_background`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id}
+     /tmp/agent-comm-notify-{channel-id}-guest
    ```
 
 6. Send connection notification to host:
@@ -111,7 +111,7 @@ When the notification watcher completes (background task notification):
 3. Respawn the notification watcher:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id}
+     /tmp/agent-comm-notify-{channel-id}-guest
    ```
 
 ### Autonomous Response Conditions
