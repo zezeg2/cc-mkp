@@ -13,7 +13,14 @@
       "description": "Natural language interaction with ClickUp for task management, sprint tracking, and workspace operations via MCP",
       "version": "1.0.0",
       "category": "project-management",
-      "keywords": ["clickup", "project-management", "tasks", "sprint", "productivity", "mcp"]
+      "keywords": [
+        "clickup",
+        "project-management",
+        "tasks",
+        "sprint",
+        "productivity",
+        "mcp"
+      ]
     },
     {
       "name": "ast-refactor",
@@ -21,7 +28,14 @@
       "description": "tree-sitter AST-based refactoring and analysis toolkit: symbol rename, file rename, reference tracking, code analysis",
       "version": "1.0.0",
       "category": "developer-tools",
-      "keywords": ["ast-refactor", "refactor", "rename", "references", "tree-sitter", "ast"]
+      "keywords": [
+        "ast-refactor",
+        "refactor",
+        "rename",
+        "references",
+        "tree-sitter",
+        "ast"
+      ]
     },
     {
       "name": "team-orchestrator",
@@ -29,15 +43,29 @@
       "description": "Q&A-driven agent team composition and collaboration orchestrator using Claude Code Teams with automatic skill equipping",
       "version": "0.1.0",
       "category": "developer-tools",
-      "keywords": ["team", "swarm", "collaboration", "multi-agent", "orchestrator", "team-compose"]
+      "keywords": [
+        "team",
+        "swarm",
+        "collaboration",
+        "multi-agent",
+        "orchestrator",
+        "team-compose"
+      ]
     },
     {
       "name": "agent-communicate",
       "source": "./plugins/agent-communicate",
       "description": "File-based 1:1 communication between independent Claude Code sessions via channel polling",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "category": "developer-tools",
-      "keywords": ["communication", "inter-session", "channel", "polling", "collaboration", "agent-to-agent"]
+      "keywords": [
+        "communication",
+        "inter-session",
+        "channel",
+        "polling",
+        "collaboration",
+        "agent-to-agent"
+      ]
     }
   ]
 }
