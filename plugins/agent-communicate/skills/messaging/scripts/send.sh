@@ -56,10 +56,13 @@ append_with_lock() {
   fi
 }
 
-CONTENT="$4"
-shift 4
+# Parse content and optional flags
+# Support two calling conventions:
+#   1. Positional: send.sh <path> <sender> <skill> "content" [--flags...]
+#   2. All flags:  send.sh <path> <sender> <skill> --content "content" [--flags...]
+# If $4 starts with "--", treat everything as flags (agent may have put flags before content)
 
-# Parse optional flags
+CONTENT=""
 IN_REPLY_TO=""
 AUTO=false
 TTL=""
@@ -67,8 +70,18 @@ ATTACHMENT_PATHS=()
 CHAIN_ID=""
 CHAIN_STEP=""
 
+if [ $# -gt 0 ] && [[ "$4" != --* ]]; then
+  # Convention 1: $4 is content
+  CONTENT="$4"
+  shift 4
+else
+  # Convention 2: $4 starts with -- or missing, parse all as flags
+  shift 3
+fi
+
 while [ $# -gt 0 ]; do
   case "$1" in
+    --content)    CONTENT="$2"; shift 2 ;;
     --reply-to)   IN_REPLY_TO="$2"; shift 2 ;;
     --auto)       AUTO=true; shift ;;
     --ttl)        TTL="$2"; shift 2 ;;
@@ -78,6 +91,11 @@ while [ $# -gt 0 ]; do
     *)            shift ;;
   esac
 done
+
+if [ -z "$CONTENT" ]; then
+  echo "ERROR: Content is required. Use positional arg or --content flag."
+  exit 1
+fi
 
 # Check channel exists
 if [ ! -d "$CHANNEL_PATH" ]; then
