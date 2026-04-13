@@ -215,27 +215,28 @@ When a `debate` message is received:
 
 ## Receiving Messages
 
-Message reception uses a two-process pattern: `listener-continuous.sh` runs in the background continuously (never terminates until channel ends), and `notify-watcher.sh` is a lightweight process that exits when notified. The watcher's exit triggers Claude Code's background task completion notification, delivering messages to the main agent without polling gaps.
+Message reception uses a two-process pattern: `message-watcher.sh` exits immediately when new messages are detected (triggering Claude Code's background task completion notification), and `heartbeat-daemon.sh` runs continuously to manage heartbeats and partner health monitoring.
 
 Start both via `Bash run_in_background`:
-1. `listener-continuous.sh` with `timeout: 1800000` — long-running, polls every 3s, writes notify signal on new messages
-2. `notify-watcher.sh` — polls notification file every 1s, exits when triggered, outputs new listener content
+1. `heartbeat-daemon.sh` — long-running, updates own heartbeat every 30s, monitors partner heartbeat every 60s
+2. `message-watcher.sh` — one-shot detector: reads watcher-state (SSOT), exits with "NEW_MESSAGE" when messages arrive or "CHANNEL_CLOSED" when channel disappears; respawn after each message
 
-## Notification Watcher Pattern
+## Message Watcher Pattern
 
-The continuous listener and notification watcher work together:
+The single-process message watcher is the SSOT-based approach:
 
-1. `listener-continuous.sh` runs in background, polls for messages
-2. On new message: writes "NEW" to the notify file
-3. `notify-watcher.sh` detects the notify file content → exits → triggers auto-notification
-4. Main agent receives notification:
+1. `message-watcher.sh` starts, reads `watcher-state` for last processed position
+2. Catch-up check: if JSONL line count > last position → exits immediately with "NEW_MESSAGE"
+3. Poll loop: checks every 3s for new lines in partner's JSONL
+4. On detection → exits with "NEW_MESSAGE" → triggers auto-notification
+5. Main agent receives notification:
    - Reads `watcher-state` for current `last_read_line`
    - Calls `poll.sh` directly to get new messages from JSONL
    - Processes messages
-   - Updates `watcher-state` with new line count
-   - Respawns watcher (no offset parameter needed)
+   - Updates `watcher-state` with new line count (SSOT write)
+   - Respawns `message-watcher.sh`
 
-Key: The watcher only signals "something new happened." The main agent reads messages directly from JSONL via poll.sh, using a single tracking file (watcher-state) for position.
+Key: `message-watcher.sh` NEVER writes watcher-state — only reads it. The main agent is the sole writer. No notify files. No internal counters.
 
 ## Scripts Reference
 
@@ -245,5 +246,5 @@ All scripts are in `${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/`:
 - **`poll.sh`** — Check for new messages since last read line
 - **`heartbeat.sh`** — Update session heartbeat timestamp
 - **`cleanup.sh`** — Remove channels with expired heartbeats
-- **`listener-continuous.sh`** — Continuous long-running listener that outputs message batches without terminating; writes to notify file on each message; run via `Bash run_in_background` with `timeout: 1800000`
-- **`notify-watcher.sh`** — Lightweight watcher: polls notify file, exits when triggered, outputs "NEW_MESSAGE" or "WATCHER_TIMEOUT". Takes only notify_file path as argument.
+- **`message-watcher.sh`** — One-shot message detector: reads watcher-state (SSOT), polls partner JSONL, exits with "NEW_MESSAGE" or "CHANNEL_CLOSED". Respawn after each message cycle.
+- **`heartbeat-daemon.sh`** — Long-running heartbeat manager: updates own heartbeat every 30s, monitors partner every 60s, exits with "PARTNER_DISCONNECTED" or "CHANNEL_CLOSED".

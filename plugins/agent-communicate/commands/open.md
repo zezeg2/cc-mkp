@@ -62,23 +62,23 @@ Open a new communication channel for another Claude Code session to connect to.
    date +%s > /tmp/agent-communicate/channels/{channel-id}/heartbeat/host
    ```
 
-7. Start the continuous listener and notification watcher:
+7. Start the message watcher and heartbeat daemon:
 
    Initialize watcher-state:
    ```bash
    echo "0" > /tmp/agent-communicate/channels/{channel-id}/watcher-state
    ```
 
-   Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
+   Start the heartbeat daemon via Bash `run_in_background`:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
-     /tmp/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}-host
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/heartbeat-daemon.sh" \
+     /tmp/agent-communicate/channels/{channel-id} host
    ```
 
-   Then start the notification watcher via Bash `run_in_background`:
+   Start the message watcher via Bash `run_in_background`:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id}-host
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/message-watcher.sh" \
+     /tmp/agent-communicate/channels/{channel-id} guest
    ```
 
 8. **Remember session context** for use with future commands:
@@ -86,7 +86,6 @@ Open a new communication channel for another Claude Code session to connect to.
    - `channel_path`: `/tmp/agent-communicate/channels/{channel-id}`
    - `role`: `host`
    - `watch_file`: `guest` (host reads from guest.jsonl)
-   - `last_read_line`: `0`
 
 9. Output to user:
    ```
@@ -97,11 +96,11 @@ Open a new communication channel for another Claude Code session to connect to.
 
 ## Message Reception
 
-When the notification watcher completes (background task notification):
+When the message watcher completes (background task notification):
 
 1. Check watcher output:
    - `NEW_MESSAGE`: new messages available
-   - `WATCHER_TIMEOUT`: no messages for 30 minutes, respawn watcher
+   - `CHANNEL_CLOSED`: channel was closed, stop
 
 2. On `NEW_MESSAGE`:
    a. Read `last_read_line` from `{channel_path}/watcher-state`
@@ -110,7 +109,8 @@ When the notification watcher completes (background task notification):
       bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/poll.sh" \
         {channel_path} {watch_file} {last_read_line}
       ```
-   c. Process each message by skill:
+   c. If poll returns empty `[]`: ignore (false positive from timing), go to step 3
+   d. Process each message by skill:
       0. (All skills) Display received/sent messages to the user:
          - On receive: `[수신] {partner_role}({skill}): {content first 100 chars}`
          - On send: `[송신] → {partner_role}({skill}): {content first 100 chars}`
@@ -125,15 +125,15 @@ When the notification watcher completes (background task notification):
       - `delegate`: Execute task autonomously and report with `--reply-to`
       - `debate`: Extract DEBATE_LOOP:N, present position autonomously
       - `debate:end`: Output summary to user
-   d. Update `watcher-state` with the new message count:
+   e. Count messages received and update watcher-state:
       ```bash
-      echo "{new_last_read_line}" > {channel_path}/watcher-state
+      echo "{last_read_line + message_count}" > {channel_path}/watcher-state
       ```
 
-3. Respawn the notification watcher:
+3. Respawn the message watcher:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/notify-watcher.sh" \
-     /tmp/agent-comm-notify-{channel-id}-host
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/message-watcher.sh" \
+     {channel_path} {watch_file}
    ```
 
 ### Autonomous Response Conditions

@@ -8,7 +8,7 @@ input=$(cat)
 command=$(echo "$input" | jq -r '.tool_input.command // ""')
 
 # Check if command invokes agent-communicate scripts or channel files
-if echo "$command" | grep -qE "(send\.sh|poll\.sh|listener-continuous\.sh|notify-watcher\.sh|heartbeat\.sh|cleanup\.sh|close\.sh|archive\.sh|history\.sh|debate-loop\.sh|agent-communicate/channels/|agent-comm-notify-)"; then
+if echo "$command" | grep -qE "(send\.sh|poll\.sh|message-watcher\.sh|heartbeat-daemon\.sh|heartbeat\.sh|cleanup\.sh|close\.sh|archive\.sh|history\.sh|debate-loop\.sh|agent-communicate/channels/)"; then
   jq -n '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
