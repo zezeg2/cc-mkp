@@ -1,19 +1,19 @@
 #!/bin/bash
 # close.sh — Close a channel with permission check, archiving, and cleanup
 #
-# Usage: close.sh <channel_path> <role> <archive_root>
+# Usage: close.sh <channel_path> <role>
 #
 # Only the host can close a channel.
 # Steps: verify host → send close notification → archive → delete
+# archive_root is read from meta.json project_root field.
 #
 # Example:
-#   ./close.sh ~/.claude/agent-communicate/channels/ch-abc host "$(pwd)/.claude/agent-communicate/archives"
+#   ./close.sh ~/.claude/agent-communicate/channels/ch-abc host
 
 set -euo pipefail
 
 CHANNEL_PATH="$1"
 ROLE="$2"
-ARCHIVE_ROOT="$3"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 CHANNEL_ID=$(basename "$CHANNEL_PATH")
@@ -23,6 +23,14 @@ if [ ! -d "$CHANNEL_PATH" ]; then
   echo "ERROR: Channel not found: $CHANNEL_PATH"
   exit 1
 fi
+
+# Read project_root from meta.json
+PROJECT_ROOT=$(python3 -c "import json; print(json.load(open('${CHANNEL_PATH}/meta.json')).get('project_root', ''))" 2>/dev/null || echo "")
+if [ -z "$PROJECT_ROOT" ]; then
+  echo "WARNING: No project_root in meta.json, using current directory"
+  PROJECT_ROOT="$(pwd)"
+fi
+ARCHIVE_ROOT="${PROJECT_ROOT}/.claude/agent-communicate/archives"
 
 # 2. Verify host permission
 if [ "$ROLE" != "host" ]; then

@@ -8,7 +8,7 @@ input=$(cat)
 file_path=$(echo "$input" | jq -r '.tool_input.file_path // ""')
 
 # Check if file is inside agent-communicate channels directory
-if echo "$file_path" | grep -qE "(agent-communicate/channels/|agent-comm-notify-)"; then
+if echo "$file_path" | grep -qE "agent-communicate/channels/"; then
   jq -n '{
     hookSpecificOutput: {
       hookEventName: "PreToolUse",

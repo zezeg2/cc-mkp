@@ -11,9 +11,11 @@ setup_test_channel() {
   touch "${CHANNEL_PATH}/host.jsonl"
   touch "${CHANNEL_PATH}/guest.jsonl"
   touch "${CHANNEL_PATH}/shared/manifest.jsonl"
-  echo '{"id":"ch-test01","status":"connected","host":{"role":"test-host"},"guest":{"role":"test-guest"}}' > "${CHANNEL_PATH}/meta.json"
+  echo "{\"id\":\"ch-test01\",\"status\":\"connected\",\"project_root\":\"${TEST_TMPDIR}\",\"host\":{\"role\":\"test-host\"},\"guest\":{\"role\":\"test-guest\"}}" > "${CHANNEL_PATH}/meta.json"
   date +%s > "${CHANNEL_PATH}/heartbeat/host"
   date +%s > "${CHANNEL_PATH}/heartbeat/guest"
+  echo "0" > "${CHANNEL_PATH}/watcher-state-host"
+  echo "0" > "${CHANNEL_PATH}/watcher-state-guest"
 }
 
 teardown_test_channel() {

@@ -8,18 +8,19 @@
 # Single Source of Truth: only READS watcher-state, never writes it.
 # The main agent updates watcher-state after processing messages.
 #
-# Usage: message-watcher.sh <channel_path> <watch_file: host|guest>
+# Usage: message-watcher.sh <channel_path> <watch_file: host|guest> <role: host|guest>
 # Output: "NEW_MESSAGE" or "CHANNEL_CLOSED"
 #
 # Example:
-#   ./message-watcher.sh /tmp/agent-communicate/channels/ch-a1b2c3 guest
+#   ./message-watcher.sh /tmp/agent-communicate/channels/ch-a1b2c3 guest host
 
 set -euo pipefail
 
 CHANNEL_PATH="$1"
 WATCH_FILE="$2"  # "host" or "guest" — partner's file to watch
+ROLE="$3"        # "host" or "guest" — this session's role (determines state file)
 MESSAGE_FILE="$CHANNEL_PATH/${WATCH_FILE}.jsonl"
-STATE_FILE="$CHANNEL_PATH/watcher-state"
+STATE_FILE="$CHANNEL_PATH/watcher-state-${ROLE}"
 POLL_INTERVAL="${AGENT_COMM_POLL_INTERVAL:-3}"
 
 # Check channel exists

@@ -46,6 +46,7 @@ Open a new communication channel for another Claude Code session to connect to.
    {
      "id": "{channel-id}",
      "created_at": "{ISO 8601 timestamp}",
+     "project_root": "$(pwd)",
      "host": {
        "role": "{role argument}",
        "description": "{description argument or null}"
@@ -66,7 +67,7 @@ Open a new communication channel for another Claude Code session to connect to.
 
    Initialize watcher-state:
    ```bash
-   echo "0" > /tmp/agent-communicate/channels/{channel-id}/watcher-state
+   echo "0" > /tmp/agent-communicate/channels/{channel-id}/watcher-state-host
    ```
 
    Start the heartbeat daemon via Bash `run_in_background`:
@@ -78,7 +79,7 @@ Open a new communication channel for another Claude Code session to connect to.
    Start the message watcher via Bash `run_in_background`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/message-watcher.sh" \
-     /tmp/agent-communicate/channels/{channel-id} guest
+     /tmp/agent-communicate/channels/{channel-id} guest host
    ```
 
 8. **Remember session context** for use with future commands:
@@ -127,13 +128,13 @@ When the message watcher completes (background task notification):
       - `debate:end`: Output summary to user
    e. Count messages received and update watcher-state:
       ```bash
-      echo "{last_read_line + message_count}" > {channel_path}/watcher-state
+      echo "{last_read_line + message_count}" > {channel_path}/watcher-state-host
       ```
 
 3. Respawn the message watcher:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/message-watcher.sh" \
-     {channel_path} {watch_file}
+     {channel_path} {watch_file} host
    ```
 
 ### Autonomous Response Conditions

@@ -17,8 +17,7 @@ Close the active communication channel. Only the host (channel creator) can clos
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/close.sh" \
      /tmp/agent-communicate/channels/{channel-id} \
-     {role} \
-     "$(pwd)/.claude/agent-communicate/archives"
+     {role}
    ```
 
 3. If the script returns "Only the host can close": output the error to the user.

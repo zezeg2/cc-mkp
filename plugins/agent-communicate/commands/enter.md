@@ -39,7 +39,7 @@ Join an existing communication channel opened by another session.
 
    Initialize watcher-state:
    ```bash
-   echo "0" > /tmp/agent-communicate/channels/{channel-id}/watcher-state
+   echo "0" > /tmp/agent-communicate/channels/{channel-id}/watcher-state-guest
    ```
 
    Start the heartbeat daemon via Bash `run_in_background`:
@@ -51,7 +51,7 @@ Join an existing communication channel opened by another session.
    Start the message watcher via Bash `run_in_background`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/message-watcher.sh" \
-     /tmp/agent-communicate/channels/{channel-id} host
+     /tmp/agent-communicate/channels/{channel-id} host guest
    ```
 
 6. Send connection notification to host:
@@ -105,13 +105,13 @@ When the message watcher completes (background task notification):
       - `debate:end`: Output summary to user
    e. Count messages received and update watcher-state:
       ```bash
-      echo "{last_read_line + message_count}" > {channel_path}/watcher-state
+      echo "{last_read_line + message_count}" > {channel_path}/watcher-state-guest
       ```
 
 3. Respawn the message watcher:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/message-watcher.sh" \
-     {channel_path} {watch_file}
+     {channel_path} {watch_file} guest
    ```
 
 ### Autonomous Response Conditions
