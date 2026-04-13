@@ -35,7 +35,7 @@ Display recent messages exchanged through the active communication channel.
 
 3. **Otherwise (active channel):**
    Use the remembered `channel_path` from `/open` or `/enter`.
-   - If not remembered: scan `~/.claude/agent-communicate/channels/` for an active channel.
+   - If not remembered: scan `/tmp/agent-communicate/channels/` for an active channel.
    - If not found: output "No active channel" and stop.
 
 4. Run the history script:

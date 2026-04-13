@@ -9,7 +9,7 @@ Display all active communication channels.
 
 ## Steps
 
-1. Scan `~/.claude/agent-communicate/channels/` for channel directories.
+1. Scan `/tmp/agent-communicate/channels/` for channel directories.
 
 2. If none found: output "No active channels" and stop.
 

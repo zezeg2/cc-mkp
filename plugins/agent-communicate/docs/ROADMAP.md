@@ -8,6 +8,7 @@ Enable autonomous, structured collaboration between independent Claude Code sess
 v0.1.x  "통신이 된다"        ✓ 완료
 v0.2.x  "자율적으로 된다"    ✓ 완료
 v0.3.x  "체계적으로 된다"    ✓ 완료
+v0.4.x  "안정적으로 된다"    ← 현재
 v1.0.0  "팀으로 된다"
 ```
 
@@ -129,12 +130,83 @@ Individual skills work, but complex workflows (review → fix → re-review) req
 
 ---
 
-## v0.4.0 — Multi-Agent Channels (planned)
+## v0.4.0 — Reliability & Architecture (planned)
+
+### Problem
+v0.3.x's dual-process listener/watcher architecture caused systematic message delivery failures in production. The state management flaw (dual counters tracking the same messages) resulted in poll.sh never returning messages during a full conversation session. This was discovered during a live architect-engineer discussion about the plugin itself.
+
+### Features
+
+#### 1. Single-process message detection (message-watcher.sh)
+- Replaces listener-continuous.sh + notify-watcher.sh with single one-shot process
+- Catch-up poll on startup: check watcher-state vs actual line count before entering poll loop
+- Eliminates notify file intermediary and associated race conditions
+- SSOT principle: watcher-state is the single source of truth, only agent writes it
+
+#### 2. Dedicated heartbeat daemon (heartbeat-daemon.sh)
+- Separated from message detection (was coupled in listener-continuous.sh)
+- Runs indefinitely (MAX_SECONDS=0), Bash timeout as safety net only
+- Monitors partner heartbeat, reports PARTNER_DISCONNECTED on expiry
+
+#### 3. Session recovery (/resume command)
+- Reconnect to existing channel after session restart
+- Reads watcher-state to resume from last position
+- At-least-once delivery with script-level id-based dedup
+- Token-based authentication on reconnect
+
+#### 4. Channel token authentication
+- openssl rand -hex 16 on /open
+- Required for /enter and /resume
+- Prevents channel ID brute-force (ch-XXXXXX is only 6 hex chars)
+
+#### 5. Cross-platform atomic locking
+- mkdir-based lock replaces flock (not available on all macOS)
+- Stale lock detection: force-remove if older than 60s
+- Cross-platform stat (macOS -f %m / Linux -c %Y)
+
+#### 6. Declarative skill metadata (skills.conf)
+- Tab-delimited config: skill, requires_response, timeout, auto_reply
+- send.sh validates against skills.conf instead of hardcoded checks
+- New skills added by appending one line
+
+#### 7. Archive path fix
+- meta.json stores project_root at channel creation (absolute path)
+- archive.sh reads from meta.json, no longer depends on CWD
+- archive.sh interface: 2 args → 1 arg (breaking change)
+
+#### 8. Robust JSON serialization
+- poll.sh uses python3 json.dumps instead of bash echo
+- Handles special characters, newlines, quotes safely
+
+#### 9. SKILL.md cleanup
+- Remove duplicate channel lifecycle docs (already in command .md files)
+- Reduce token cost for skill loading
+
+### Migration (v3 → v4)
+- v3 channels NOT compatible (no token in meta.json)
+- Close active v3 channels before upgrading
+- Scripts removed: listener-continuous.sh, notify-watcher.sh
+- Scripts added: message-watcher.sh, heartbeat-daemon.sh
+- 22+ tests require migration
+- Full migration plan in SPEC.md Section 17
+
+### Out of scope for v0.4.0
+- Guest channel close (heartbeat expiry based)
+- SKILL.md splitting (auto-response.md, skill-chains.md)
+- debate-loop.sh refactor
+- Multi-agent channels (deferred to v0.5.0)
+
+---
+
+## v0.5.0 — Multi-Agent Channels (planned)
 
 ### Problem
 1:1 limits collaboration. Real development involves multiple specialists (backend, frontend, infra, QA) that need coordinated communication with structured turn-taking.
 
-### Features
+### Design Decision
+agent-communicate remains a 1:1 communication primitive (Unix pipe philosophy). N:N coordination is the responsibility of team-orchestrator, which creates multiple 1:1 channels. However, protocol-level support for multi-participant channels may be added here if team-orchestrator integration proves insufficient.
+
+### Features (tentative, pending v0.4.0 experience)
 
 #### 1. 1:N channel support
 - `meta.json`: `host/guest` → `participants: [{role, ...}, ...]`
@@ -143,50 +215,24 @@ Individual skills work, but complex workflows (review → fix → re-review) req
 - `/open --mode 1:n`: explicit multi-agent channel creation
 - Self-message filtering in poll.sh (skip own messages)
 
-#### 2. Turn distribution & speaking order (발언권 분배)
-- **Round-robin**: fixed order rotation (standup, status reports)
-- **Token-passing**: only token holder can speak (structured debate)
-- **Leader-mediated**: leader assigns speaking rights (task distribution)
-- **Free + queue**: anyone speaks, processed in timestamp order (brainstorm)
-- Turn metadata in messages: `turn: 2/5`, `speaker: "backend"`, `next: "frontend"`
+#### 2. Turn distribution & speaking order
+- **Round-robin**: fixed order rotation
+- **Token-passing**: only token holder can speak
+- **Leader-mediated**: leader assigns speaking rights
+- **Free + queue**: anyone speaks, timestamp ordered
 
-#### 3. Synchronization barrier (전원 컨텍스트 인지)
-- After each message, all participants must ack before next turn
-- `ack` message type with participant tracking
-- Barrier state in channel: `pending_acks: ["frontend", "qa"]`
-- Timeout for ack (participant unresponsive → skip or pause)
-```
-A: [발언] ──────────────────────→
-B:         ← [수신] → [ack] ───→
-C:         ← [수신] → [ack] ───→
-                     전원 ack → 다음 발언자
-```
+#### 3. Synchronization barrier
+- All participants must ack before next turn
+- Timeout for unresponsive participants
 
-#### 4. Voting & decision-making (투표/의사결정)
-- `vote` skill: propose options → each participant votes
-- Modes: majority, unanimous, weighted (by role priority)
-- Vote status tracking: `votes: {backend: "A", frontend: "B", qa: "A"}`
-- Auto-resolve when threshold reached
-- Tie-breaking: leader decides or additional round
+#### 4. Voting & decision-making
+- `vote` skill with majority/unanimous/weighted modes
 
-#### 5. Task distribution (태스크 분배)
-- Leader sends task breakdown → each subtask delegated to specific participant
-- Parallel execution: all participants work simultaneously
-- Completion barrier: leader waits for all subtasks done
-- Result aggregation: leader synthesizes results
-```
-Leader: "로그인 구현"
-  → backend: API 구현 (delegate)
-  → frontend: UI 구현 (delegate)
-  → qa: 테스트 작성 (delegate)
-  → Leader: 전원 완료 → 통합 리뷰
-```
+#### 5. Task distribution
+- Leader sends task breakdown, parallel execution, completion barrier
 
-#### 6. Review committee (리뷰 위원회)
-- Code/design submitted to multiple reviewers simultaneously
-- Independent reviews → auto-synthesized feedback
-- Consensus check: agree/disagree tracking
-- Final decision by submitter or vote
+#### 6. Review committee
+- Multiple simultaneous reviewers, consensus tracking
 
 ---
 
@@ -216,6 +262,21 @@ Leader: "로그인 구현"
 - Bridge with the team-orchestrator plugin
 - Channel auto-creation for team members
 - Unified team + channel management
+
+---
+
+## Lessons from v0.3.x Live Operation
+
+The plugin was used for an architect-engineer discussion about its own architecture. Key learnings:
+
+1. **Dual-process model is fundamentally flawed** — listener-continuous.sh and notify-watcher.sh maintain independent counters for the same messages, causing systematic desync
+2. **Notify file is a race condition source** — `[ ! -s "$NOTIFY_FILE" ]` check silently drops notifications when previous signal hasn't been consumed
+3. **poll.sh never worked in practice** — watcher-state advanced independently, making every poll return empty arrays throughout the entire session
+4. **Auto chain requires manual intervention** — despite TTL design, each message required manual agent processing due to poll failures
+5. **SSOT is non-negotiable** — any state tracked in two places will desync. watcher-state must be the single owner
+6. **Dogfooding reveals what specs miss** — the v3 SPEC looked correct on paper, but 30 minutes of real use exposed 4+ critical bugs
+
+These learnings directly shaped the v0.4.0 architecture redesign.
 
 ---
 

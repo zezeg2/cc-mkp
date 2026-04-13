@@ -15,7 +15,7 @@
 # Output: Each round's messages as they arrive
 #
 # Example:
-#   ./debate-loop.sh ~/.claude/agent-communicate/channels/ch-abc host "JWT vs Sessions?" 3
+#   ./debate-loop.sh /tmp/agent-communicate/channels/ch-abc host "JWT vs Sessions?" 3
 
 set -euo pipefail
 

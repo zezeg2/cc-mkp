@@ -5,7 +5,7 @@
 # Output: Time-sorted messages from both host.jsonl and guest.jsonl
 #
 # Example:
-#   ./history.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 10
+#   ./history.sh /tmp/agent-communicate/channels/ch-a1b2c3 10
 
 set -euo pipefail
 

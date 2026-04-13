@@ -5,7 +5,7 @@
 # Returns: JSON array of new messages, or empty array []
 #
 # Example:
-#   ./poll.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 guest 5
+#   ./poll.sh /tmp/agent-communicate/channels/ch-a1b2c3 guest 5
 
 set -euo pipefail
 

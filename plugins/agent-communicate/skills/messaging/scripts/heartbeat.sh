@@ -4,7 +4,7 @@
 # Usage: heartbeat.sh <channel_path> <role: host|guest>
 #
 # Example:
-#   ./heartbeat.sh ~/.claude/agent-communicate/channels/ch-a1b2c3 host
+#   ./heartbeat.sh /tmp/agent-communicate/channels/ch-a1b2c3 host
 
 set -euo pipefail
 

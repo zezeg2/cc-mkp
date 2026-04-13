@@ -10,13 +10,13 @@ Close the active communication channel. Only the host (channel creator) can clos
 ## Steps
 
 1. Use the remembered `channel_path`, `channel_id`, and `role` from `/open` or `/enter`.
-   - If not remembered: scan `~/.claude/agent-communicate/channels/` for a channel where this session is host or guest.
+   - If not remembered: scan `/tmp/agent-communicate/channels/` for a channel where this session is host or guest.
    - If still not found: output "No active channel" and stop.
 
 2. Run the close script:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/close.sh" \
-     ~/.claude/agent-communicate/channels/{channel-id} \
+     /tmp/agent-communicate/channels/{channel-id} \
      {role} \
      "$(pwd)/.claude/agent-communicate/archives"
    ```

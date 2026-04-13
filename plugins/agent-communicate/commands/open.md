@@ -18,14 +18,14 @@ Open a new communication channel for another Claude Code session to connect to.
 
 1. Run cleanup script to remove orphan channels with expired heartbeats:
    ```bash
-   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/cleanup.sh" ~/.claude/agent-communicate/channels
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/cleanup.sh" /tmp/agent-communicate/channels
    ```
 
-2. Generate a channel ID (`ch-` + 6 random hex chars). Verify no collision exists under `~/.claude/agent-communicate/channels/`.
+2. Generate a channel ID (`ch-` + 6 random hex chars). Verify no collision exists under `/tmp/agent-communicate/channels/`.
 
 3. Create channel directory structure:
    ```
-   ~/.claude/agent-communicate/channels/{channel-id}/
+   /tmp/agent-communicate/channels/{channel-id}/
    ├── meta.json
    ├── host.jsonl
    ├── guest.jsonl
@@ -59,20 +59,20 @@ Open a new communication channel for another Claude Code session to connect to.
 
 6. Write initial heartbeat for host:
    ```bash
-   date +%s > ~/.claude/agent-communicate/channels/{channel-id}/heartbeat/host
+   date +%s > /tmp/agent-communicate/channels/{channel-id}/heartbeat/host
    ```
 
 7. Start the continuous listener and notification watcher:
 
    Initialize watcher-state:
    ```bash
-   echo "0" > ~/.claude/agent-communicate/channels/{channel-id}/watcher-state
+   echo "0" > /tmp/agent-communicate/channels/{channel-id}/watcher-state
    ```
 
    Start the continuous listener via Bash `run_in_background` with `timeout: 1800000`:
    ```bash
    bash "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/listener-continuous.sh" \
-     ~/.claude/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}-host
+     /tmp/agent-communicate/channels/{channel-id} guest host 0 /tmp/agent-comm-notify-{channel-id}-host
    ```
 
    Then start the notification watcher via Bash `run_in_background`:
@@ -83,7 +83,7 @@ Open a new communication channel for another Claude Code session to connect to.
 
 8. **Remember session context** for use with future commands:
    - `channel_id`: the generated channel ID
-   - `channel_path`: `~/.claude/agent-communicate/channels/{channel-id}`
+   - `channel_path`: `/tmp/agent-communicate/channels/{channel-id}`
    - `role`: `host`
    - `watch_file`: `guest` (host reads from guest.jsonl)
    - `last_read_line`: `0`

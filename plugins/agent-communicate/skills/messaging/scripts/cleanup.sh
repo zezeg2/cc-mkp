@@ -4,7 +4,7 @@
 # Usage: cleanup.sh <channels_root_path>
 #
 # Example:
-#   ./cleanup.sh ~/.claude/agent-communicate/channels
+#   ./cleanup.sh /tmp/agent-communicate/channels
 #
 # Removes channels where BOTH host and guest heartbeats are expired (>300s / 5min)
 # or where the channel has no heartbeat files at all.
