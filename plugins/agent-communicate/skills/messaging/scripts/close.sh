@@ -52,6 +52,7 @@ fi
 # 5. Kill watcher processes for this channel
 pkill -f "message-watcher.sh.*${CHANNEL_ID}" 2>/dev/null || true
 pkill -f "heartbeat-daemon.sh.*${CHANNEL_ID}" 2>/dev/null || true
+pkill -f "dashboard.py.*${CHANNEL_ID}" 2>/dev/null || true
 
 # 6. Delete channel directory
 rm -rf "$CHANNEL_PATH"

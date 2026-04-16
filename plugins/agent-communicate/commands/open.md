@@ -82,13 +82,20 @@ Open a new communication channel for another Claude Code session to connect to.
      /tmp/agent-communicate/channels/{channel-id} guest host
    ```
 
-8. **Remember session context** for use with future commands:
+8. Start the channel dashboard (optional but recommended):
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/skills/messaging/scripts/dashboard.py" \
+     /tmp/agent-communicate/channels/{channel-id}
+   ```
+   Run this via Bash `run_in_background`. The dashboard auto-opens in the browser and auto-closes when the channel is closed.
+
+9. **Remember session context** for use with future commands:
    - `channel_id`: the generated channel ID
    - `channel_path`: `/tmp/agent-communicate/channels/{channel-id}`
    - `role`: `host`
    - `watch_file`: `guest` (host reads from guest.jsonl)
 
-9. Output to user:
+10. Output to user:
    ```
    Channel {channel-id} opened.
    Run `/enter {channel-id}` in the other session.
