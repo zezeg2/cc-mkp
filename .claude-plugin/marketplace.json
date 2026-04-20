@@ -56,7 +56,7 @@
       "name": "agent-communicate",
       "source": "./plugins/agent-communicate",
       "description": "File-based 1:1 communication between independent Claude Code sessions via channel polling",
-      "version": "0.3.5",
+      "version": "0.3.6",
       "category": "developer-tools",
       "keywords": [
         "communication",
