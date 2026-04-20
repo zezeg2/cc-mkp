@@ -44,6 +44,64 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         elif parsed.path == '/static/app.js':
             self._serve_file(os.path.join(DASHBOARD_DIR, 'app.js'), 'application/javascript; charset=utf-8')
 
+        elif parsed.path.startswith('/static/vendor/'):
+            filename = parsed.path.replace('/static/vendor/', '')
+            # Whitelist allowed files to prevent path traversal
+            if filename not in ['marked.min.js', 'highlight.min.js', 'highlight-theme.css']:
+                self.send_response(404)
+                self.end_headers()
+                return
+            filepath = os.path.join(DASHBOARD_DIR, 'vendor', filename)
+            content_type = {
+                '.js': 'application/javascript; charset=utf-8',
+                '.css': 'text/css; charset=utf-8'
+            }.get(os.path.splitext(filename)[1], 'application/octet-stream')
+            self._serve_file(filepath, content_type)
+
+        elif parsed.path.startswith('/api/file/'):
+            file_id = parsed.path.replace('/api/file/', '')
+            # Sanitize: only allow alphanumeric, hyphen, underscore, dot
+            import re
+            if not re.match(r'^[a-zA-Z0-9_.-]+$', file_id):
+                self.send_response(400)
+                self.end_headers()
+                return
+
+            # Find file in shared/files/ directory
+            shared_dir = os.path.join(CHANNEL_PATH, 'shared', 'files')
+            if not os.path.isdir(shared_dir):
+                self.send_response(404)
+                self.end_headers()
+                return
+
+            # file_id in manifest is like "f-xxx" and actual filename is "f-xxx_original.md"
+            # Find matching file
+            matched = None
+            for f in os.listdir(shared_dir):
+                if f.startswith(file_id + '_'):
+                    matched = f
+                    break
+
+            if not matched:
+                self.send_response(404)
+                self.end_headers()
+                return
+
+            filepath = os.path.join(shared_dir, matched)
+            # Sanity check: ensure resolved path is still inside shared_dir
+            if not os.path.realpath(filepath).startswith(os.path.realpath(shared_dir)):
+                self.send_response(403)
+                self.end_headers()
+                return
+
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.send_header('Cache-Control', 'no-cache')
+            self.send_header('X-Filename', matched.split('_', 1)[1] if '_' in matched else matched)
+            self.end_headers()
+            with open(filepath, 'rb') as f:
+                self.wfile.write(f.read())
+
         elif parsed.path == '/api/messages':
             self.send_response(200)
             self.send_header('Content-Type', 'application/json; charset=utf-8')
