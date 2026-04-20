@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agent Communicate — Channel Monitor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Agent Communicate</h1>
+      <span class="channel-info" id="channelInfo">Loading...</span>
+    </div>
+    <div class="controls">
+      <button class="toggle-btn" id="debugToggle">Debug</button>
+      <span class="status" id="status">Connected</span>
+    </div>
+  </header>
+  <div id="messages">
+    <div class="empty-state" id="emptyState">Waiting for messages...</div>
+  </div>
+  <footer>
+    <span id="msgCount">0 messages</span>
+    <span id="lastUpdate">—</span>
+  </footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
