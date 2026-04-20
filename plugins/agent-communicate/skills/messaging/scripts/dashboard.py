@@ -268,7 +268,8 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
       if (channelClosed) return;
 
       try {
-        const res = await fetch('/api/messages');
+        const res = await fetch('/api/messages', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
 
         if (data.status === 'closed') {
@@ -310,24 +311,44 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         document.getElementById('lastUpdate').textContent =
           'Updated: ' + new Date().toLocaleTimeString();
 
-        consecutiveErrors = 0;  // reset on successful fetch
+        // Success: restore Connected state (recovers from temporary disconnect UI)
+        consecutiveErrors = 0;
+        const statusEl = document.getElementById('status');
+        if (statusEl.textContent !== 'Connected') {
+          statusEl.textContent = 'Connected';
+          statusEl.className = 'status';
+        }
       } catch (e) {
         consecutiveErrors++;
-        // Only mark disconnected after 5 consecutive failures (5 seconds)
-        if (consecutiveErrors >= 5 && !channelClosed) {
+        console.warn('[dashboard] fetch failed (' + consecutiveErrors + '):', e.message);
+        // Only mark disconnected after 10 consecutive failures (~10s)
+        if (consecutiveErrors >= 10 && !channelClosed) {
           document.getElementById('status').textContent = 'Disconnected';
           document.getElementById('status').className = 'status closed';
           channelClosed = true;
-        } else if (consecutiveErrors < 5) {
+        } else if (consecutiveErrors < 10) {
           document.getElementById('status').textContent = 'Reconnecting...';
         }
       }
     }
 
     let consecutiveErrors = 0;
-    // Poll every 1 second
-    setInterval(poll, 1000);
-    poll();
+
+    // Recursive setTimeout (more reliable than setInterval in background tabs)
+    async function pollLoop() {
+      await poll();
+      if (!channelClosed) setTimeout(pollLoop, 1000);
+    }
+
+    // Kick off immediately
+    pollLoop();
+
+    // Resume polling when tab becomes visible (in case of background throttling)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && !channelClosed) {
+        poll();  // immediate refresh on focus
+      }
+    });
   </script>
 </body>
 </html>
