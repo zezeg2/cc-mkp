@@ -310,16 +310,21 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
         document.getElementById('lastUpdate').textContent =
           'Updated: ' + new Date().toLocaleTimeString();
 
+        consecutiveErrors = 0;  // reset on successful fetch
       } catch (e) {
-        // Server might be shutting down
-        if (!channelClosed) {
+        consecutiveErrors++;
+        // Only mark disconnected after 5 consecutive failures (5 seconds)
+        if (consecutiveErrors >= 5 && !channelClosed) {
           document.getElementById('status').textContent = 'Disconnected';
           document.getElementById('status').className = 'status closed';
           channelClosed = true;
+        } else if (consecutiveErrors < 5) {
+          document.getElementById('status').textContent = 'Reconnecting...';
         }
       }
     }
 
+    let consecutiveErrors = 0;
     // Poll every 1 second
     setInterval(poll, 1000);
     poll();
@@ -420,7 +425,11 @@ def main():
     watcher.start()
 
     # Start HTTP server
-    with socketserver.TCPServer(("127.0.0.1", PORT), DashboardHandler) as httpd:
+    class ThreadedHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+        daemon_threads = True
+        allow_reuse_address = True
+
+    with ThreadedHTTPServer(("127.0.0.1", PORT), DashboardHandler) as httpd:
         actual_port = httpd.server_address[1]
         channel_id = os.path.basename(CHANNEL_PATH)
         url = f"http://127.0.0.1:{actual_port}"
