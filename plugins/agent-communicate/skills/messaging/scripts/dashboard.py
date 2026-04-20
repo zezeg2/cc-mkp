@@ -294,13 +294,13 @@ DASHBOARD_HTML = r"""<!DOCTYPE html>
           const emptyState = document.getElementById('emptyState');
 
           if (data.messages.length === 0) {
-            emptyState.style.display = 'block';
+            if (emptyState) emptyState.style.display = 'block';
           } else {
-            emptyState.style.display = 'none';
-            // Remove all children safely
-            while (container.firstChild) {
-              container.removeChild(container.firstChild);
-            }
+            if (emptyState) emptyState.style.display = 'none';
+            // Remove all children EXCEPT emptyState (which stays hidden)
+            Array.from(container.children).forEach(child => {
+              if (child.id !== 'emptyState') container.removeChild(child);
+            });
             data.messages.forEach(msg => container.appendChild(renderMessage(msg)));
             container.scrollTop = container.scrollHeight;
           }
@@ -365,6 +365,9 @@ class DashboardHandler(http.server.BaseHTTPRequestHandler):
         if parsed.path == '/' or parsed.path == '/index.html':
             self.send_response(200)
             self.send_header('Content-Type', 'text/html; charset=utf-8')
+            self.send_header('Cache-Control', 'no-cache, no-store, must-revalidate')
+            self.send_header('Pragma', 'no-cache')
+            self.send_header('Expires', '0')
             self.end_headers()
             self.wfile.write(DASHBOARD_HTML.encode('utf-8'))
 
