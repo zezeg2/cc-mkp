@@ -10,7 +10,7 @@
 Claude Code에서 아래 명령어를 입력하면 마켓플레이스가 등록됩니다.
 
 ```bash
-/plugin marketplace add jaybee-sths/cc-mkp
+/plugin marketplace add zezeg2/cc-mkp
 ```
 
 등록 후 개별 플러그인을 설치할 수 있습니다.
@@ -22,6 +22,10 @@ Claude Code에서 아래 명령어를 입력하면 마켓플레이스가 등록�
 | 플러그인 | 설명 | 버전 | 가이드 |
 |----------|------|------|--------|
 | **[clickup](plugins/clickup/)** | 자연어로 ClickUp 워크스페이스를 관리 (태스크, 스프린트, 문서, 타임트래킹 등) | 1.0.0 | [사용 가이드](plugins/clickup/README.md) |
+| **[ast-refactor](plugins/ast-refactor/)** | tree-sitter 기반 AST 리팩토링 및 분석 도구 (심볼/파일 리네임, 참조 추적, 코드 분석) | 1.0.0 | [사용 가이드](plugins/ast-refactor/README.md) |
+| **[team-orchestrator](plugins/team-orchestrator/)** | Q&A 기반 에이전트 팀 구성 및 협업 오케스트레이터 | 0.1.0 | - |
+| **[agent-communicate](plugins/agent-communicate/)** | 독립된 Claude Code 세션 간 파일 기반 1:1 통신 | 0.4.1 | - |
+| **[bootstrap-project-docs](plugins/bootstrap-project-docs/)** | GENESIS/ROADMAP/HANDOFF/AGENTS/CLAUDE.md 등 근거 기반 프로젝트 컨텍스트 문서 세트를 초기화·정합화 | 1.0.0 | - |
 
 ---
 

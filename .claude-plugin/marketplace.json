@@ -3,8 +3,8 @@
   "name": "cc-mkp",
   "description": "Custom Claude Code plugins marketplace - project management integrations and productivity tools",
   "owner": {
-    "name": "jaybee-sths",
-    "url": "https://github.com/jaybee-sths"
+    "name": "zezeg2",
+    "url": "https://github.com/zezeg2"
   },
   "plugins": [
     {
@@ -65,6 +65,20 @@
         "polling",
         "collaboration",
         "agent-to-agent"
+      ]
+    },
+    {
+      "name": "bootstrap-project-docs",
+      "source": "./plugins/bootstrap-project-docs",
+      "description": "Initialize or reconcile a repository's evidence-based project context set using GENESIS.md, ROADMAP.md, HANDOFF.md, AGENTS.md, and CLAUDE.md",
+      "version": "1.0.0",
+      "category": "developer-tools",
+      "keywords": [
+        "project-docs",
+        "onboarding",
+        "roadmap",
+        "documentation",
+        "bootstrap"
       ]
     }
   ]
