@@ -70,15 +70,17 @@
     {
       "name": "bootstrap-project-docs",
       "source": "./plugins/bootstrap-project-docs",
-      "description": "Initialize or reconcile a repository's evidence-based project context set using GENESIS.md, ROADMAP.md, HANDOFF.md, AGENTS.md, and CLAUDE.md",
-      "version": "1.0.0",
+      "description": "Initialize or reconcile a repository's evidence-based six-document context set using GENESIS.md, SYSTEM.md, ROADMAP.md, HANDOFF.md, AGENTS.md, and CLAUDE.md",
+      "version": "1.1.0",
       "category": "developer-tools",
       "keywords": [
         "project-docs",
         "onboarding",
         "roadmap",
         "documentation",
-        "bootstrap"
+        "bootstrap",
+        "architecture",
+        "system-map"
       ]
     }
   ]

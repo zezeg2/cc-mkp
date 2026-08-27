@@ -1,10 +1,10 @@
 {
   "name": "bootstrap-project-docs",
-  "version": "1.0.0",
-  "description": "Initialize or reconcile a repository's evidence-based project context set using GENESIS.md, ROADMAP.md, HANDOFF.md, AGENTS.md, and CLAUDE.md",
+  "version": "1.1.0",
+  "description": "Initialize or reconcile a repository's evidence-based six-document context set using GENESIS.md, SYSTEM.md, ROADMAP.md, HANDOFF.md, AGENTS.md, and CLAUDE.md",
   "author": {
     "name": "zezeg2",
     "url": "https://github.com/zezeg2"
   },
-  "keywords": ["project-docs", "onboarding", "roadmap", "documentation", "bootstrap"]
+  "keywords": ["project-docs", "onboarding", "roadmap", "documentation", "bootstrap", "architecture", "system-map"]
 }

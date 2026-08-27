@@ -1,4 +1,4 @@
 interface:
   display_name: "Bootstrap Project Docs"
-  short_description: "Initialize and reconcile repository context documents"
-  default_prompt: "Use $bootstrap-project-docs to initialize evidence-based project context documents for this repository."
+  short_description: "Initialize six evidence-based repository context documents"
+  default_prompt: "Use $bootstrap-project-docs to initialize or reconcile the six evidence-based project context documents for this repository."
