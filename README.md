@@ -26,6 +26,7 @@ Claude Code에서 아래 명령어를 입력하면 마켓플레이스가 등록�
 | **[team-orchestrator](plugins/team-orchestrator/)** | Q&A 기반 에이전트 팀 구성 및 협업 오케스트레이터 | 0.1.0 | - |
 | **[agent-communicate](plugins/agent-communicate/)** | 독립된 Claude Code 세션 간 파일 기반 1:1 통신 | 0.4.1 | - |
 | **[bootstrap-project-docs](plugins/bootstrap-project-docs/)** | GENESIS/ROADMAP/HANDOFF/AGENTS/CLAUDE.md 등 근거 기반 프로젝트 컨텍스트 문서 세트를 초기화·정합화 | 1.0.0 | - |
+| **[decide-assemble](plugins/decide-assemble/)** | 판단 함수·워크플로우 조립·횡단 의무로 업무 시스템을 설계·구현·검증하는 방법론과 진행자용 검사 스킬 | 0.1.0 | [사용 가이드](plugins/decide-assemble/README.md) |
 
 ---
 
