@@ -26,8 +26,17 @@
 |------|---------|
 | `decide-assemble` | 업무 흐름을 설계·구현·리뷰하거나 시험 범위를 정할 때 |
 | `decide-assemble-orchestrator` | 작업을 여러 작업자에게 나눠 맡기고, 돌아온 결과물을 검사·통합할 때 |
+| `decide-assemble-analyst` | 기존 시스템을 다시 설계하기 전에, 읽기만 해서 분석서(도메인·흐름·횡단 지도, 의무 목록, 효과 중복 지점)를 만들 때 |
 
 `decide-assemble-orchestrator`는 규칙을 다시 적지 않고 `decide-assemble`의 파일을 가리킵니다. 두 스킬은 같은 플러그인 안에 나란히 있어야 합니다.
+
+## 에이전트
+
+| 에이전트 | 하는 일 |
+|----------|---------|
+| `analyst` (`decide-assemble:analyst`) | 기존 코드의 한 영역을 읽고 조각 보고를 돌려줍니다. 쓸 수 있는 도구가 읽기·검색(Read, Grep, Glob)뿐이라 파일을 쓰거나 명령을 실행할 수 없습니다 |
+
+`decide-assemble-analyst` 스킬이 이 에이전트에게 코드 읽기를 맡깁니다. 읽기 전용은 지침이 아니라 도구 구성으로 지켜집니다.
 
 ## 훅
 
@@ -72,9 +81,15 @@ decide-assemble/
     │   └── scripts/
     │       ├── check_format.py      결과물 문서의 절 구성과 표 열 검사
     │       └── check_code.py        순수 코어의 금지 호출, 시계 읽기 위치, 시험의 호출 검증 대역 검색
-    └── decide-assemble-orchestrator/
-        └── SKILL.md                 나누기 → 맡기기 → 받기(검사) → 돌려보내기 → 통합
+    ├── decide-assemble-orchestrator/
+    │   └── SKILL.md                 나누기 → 맡기기 → 받기(검사) → 돌려보내기 → 통합
+    └── decide-assemble-analyst/
+        ├── SKILL.md                 읽기 전용 분석 절차(전수 목록 → 영역별 읽기 → 스키마 대조 → 조립)
+        └── references/
+            └── analysis-format.md   분석서 형식, 조각 보고 형식, 근거 규칙
 ```
+
+`agents/analyst.md`는 읽기 전용 에이전트 정의입니다.
 
 `hooks/`에는 `hooks.json`과 훅 스크립트 세 개(`session_start.py`, `post_edit.py`, `marker.py`)가 있습니다.
 
@@ -92,6 +107,12 @@ Decide-Assemble 진행자로 이 구현 결과물을 검사해줘
 ```
 업무 흐름의 설계·구현·리뷰·시험은 decide-assemble 스킬을 따른다.
 ```
+
+## 참조 파일 읽기 권한
+
+스킬은 플러그인 폴더 안의 참조 파일(`references/`)을 읽습니다. 플러그인 폴더는 작업 중인 저장소 밖에 있어서, 권한 설정에 따라 읽기 허용을 묻는 창이 뜹니다. 허용해 주세요. 스킬은 참조 파일을 읽지 못하면 지어내서 진행하지 않고 허용을 요청합니다.
+
+비대화형 실행(`claude -p`)에서는 묻는 창이 뜨지 않고 거부됩니다. 플러그인 폴더를 `--add-dir`로 넘기거나 읽기 권한 규칙에 추가하세요.
 
 ## 요구사항
 

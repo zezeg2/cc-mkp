@@ -20,6 +20,8 @@ description: Decide-Assemble 방법론으로 하는 작업을 여러 작업자�
 | 기계 검사 | `../decide-assemble/scripts/check_format.py`, `check_code.py` |
 | 통합 절차, 독립 스캔 | `../decide-assemble/references/process.md` §8·§11, `testing.md` §10 |
 
+**참조 파일을 읽을 권한이 없다고 나오면** 지어내서 진행하지 말고, 사용자에게 이 플러그인 폴더의 읽기를 허용해 달라고 요청한다. 규칙과 형식의 원본이 참조 파일에 있기 때문이다.
+
 ## 역할
 
 - **진행자:** 나누고, 맡기고, 검사하고, 통합한다. 직접 구현하지 않는다. 구현한 사람이 자기 결과물을 검사하면 같은 빈곳을 다시 지나치기 때문이다.
@@ -32,7 +34,7 @@ description: Decide-Assemble 방법론으로 하는 작업을 여러 작업자�
 2. 공통 규약(응답 형식, 뼈대, 변환 규약)이 아직 코드로 굳지 않았으면 병렬로 나누지 않는다. 첫 흐름 하나를 끝까지 만든 뒤에 나눈다. 규약이 굳기 전에 나누면 작업자마다 다른 모양이 나온다.
 3. 작업마다 작업 지시서를 쓴다(부록 D). 빠뜨리면 안 되는 것:
    - 맡은 범위와 맡지 않은 범위
-   - 완료 정의: 수락 기준(`acceptance.md`)의 어느 묶음이 적용되는가(문서 D, 코드 I, 시험 T)
+   - 완료 정의: 수락 기준(`acceptance.md`)의 어느 묶음이 적용되는가(문서 D, 코드 I, 시험 T, 분석서 A)
    - 이 흐름에 적용되는 횡단 의무와 증명할 시험
    - 결과물 종류(설계서, 리뷰 보고서, 시험 계획, 코드)와 놓을 위치
 
@@ -40,7 +42,7 @@ description: Decide-Assemble 방법론으로 하는 작업을 여러 작업자�
 
 - 작업자가 `decide-assemble` 스킬을 먼저 읽게 한다.
 - 작업자마다 격리된 작업본에서 일하게 한다. 작업자는 주 브랜치와 다른 작업본을 건드리지 않는다.
-- 작업자에게 보고 전 자체 점검(`acceptance.md` §14.4)을 요구한다.
+- 작업자에게 보고 전 자체 점검(`acceptance.md` §14.5)을 요구한다.
 - 작업자의 질문 가운데 다른 작업자에게도 필요한 답은 함께 알린다.
 
 ## 3. 받기 — 결과물 검사
@@ -49,7 +51,7 @@ description: Decide-Assemble 방법론으로 하는 작업을 여러 작업자�
 
 1. **작업자의 자체 점검 결과를 아직 읽지 않는다.** 계약(또는 지시서)과 결과물만 본다.
 2. **기계 검사를 먼저 돌린다.**
-   - 문서: `python3 ../decide-assemble/scripts/check_format.py <문서> <design|review|testplan>`
+   - 문서: `python3 ../decide-assemble/scripts/check_format.py <문서> <design|review|testplan|analysis>`
    - 코드: `python3 ../decide-assemble/scripts/check_code.py --core <domain·functions 경로> --runtime <워크플로우 경로> --tests <시험 경로>`
    - 시험을 실제로 실행한다. 작업자가 통과했다고 적은 수와 대조한다.
    - 기계 검사는 단서다. 걸린 줄은 읽어서 확정하고, 걸리지 않았다고 지켜졌다고 보지 않는다.
