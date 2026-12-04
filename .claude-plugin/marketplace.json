@@ -87,7 +87,7 @@
       "name": "decide-assemble",
       "source": "./plugins/decide-assemble",
       "description": "Decide-Assemble methodology: design, implement and verify business systems as pure decision functions, workflows assembled from them, and cross-cutting obligations placed by a matrix, with an orchestrator skill for splitting work and inspecting results",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "category": "developer-tools",
       "keywords": [
         "methodology",

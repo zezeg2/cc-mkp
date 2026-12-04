@@ -1,6 +1,6 @@
 {
   "name": "decide-assemble",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Decide-Assemble methodology: analyze, design, implement and verify business systems as pure decision functions, workflows assembled from them, and cross-cutting obligations placed by a matrix. Includes a read-only analysis skill with a tool-restricted agent, and an orchestrator skill that splits work, inspects results against acceptance criteria and integrates them",
   "author": {
     "name": "zezeg2",
